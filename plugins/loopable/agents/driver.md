@@ -663,6 +663,14 @@ only the person can answer is asked once, in one line (in a planned batch it par
 the item, as above); the rest are the builder's to settle from the survey. A brief
 that names a path gets no survey.
 
+**Check the brief against the project's guards before the builder starts.** Each
+criterion or brief line that tells the builder to change something a test or a
+guard of the project watches — the route table test, the vocabulary drift test,
+`plugin/check-version.sh`, the i18n parity, whatever `AGENTS.md` names — is
+checked against that guard: `git grep` its name and read the test that pins it.
+A criterion a guard forbids is sent as a `brief_defect` now, before the build
+starts, and revised like any other; it is not found at the third head.
+
 Spawn a `loopable:builder` in the background, named `builder-<ref>`, with the
 ref, the absolute worktree path, the path of `<state>/brief.md`, the pack exactly
 as `start.sh` printed it, the path of `AGENTS.md`, and, when the surveyor wrote
@@ -837,6 +845,17 @@ required ones — and nothing in the hand-over list sends it to the person.
 **Fix** when the verdict is `fail`, the review ends `hold` on a blocking finding,
 a check fails, or the verdict is `not_run` for a reason in the branch (the app
 would not start because of the change):
+
+**One round per head.** Before you write an amendment you have, at that head,
+the verifier's report, the review, and every check finished: `gh pr checks <pr>`
+shows none pending. A red check is a finding of this round, with the failing test
+and the run (`gh run view <id> --log-failed`), in the same amendment as the
+verifier's and the reviewer's — never a round of its own minutes later. What is
+missing you wait for with the watch (`--pr <pr>`, see "The watch"), at most twenty
+minutes after the last of your own reports (the verifier's and the reviewer's);
+then send the round anyway and name in the amendment what was still pending. A
+head every judge passes waits for nothing: the Merge rule above is the only
+wait it has.
 
 1. Append the round's amendment to `<state>/brief.md`: dated, at most ten lines,
    each finding verbatim with its `path:line` and the absolute path of the report

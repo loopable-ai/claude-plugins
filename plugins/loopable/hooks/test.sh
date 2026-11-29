@@ -4416,6 +4416,18 @@ OUT=$(stop_json '{"hook_event_name":"SubagentStop","agent_type":"loopable:driver
 check "563 stop: a driver subagent's stop is held once" 1 "$(remind_n "$OUT")"
 git -C "$SESS" worktree remove --force "$W563" 2>/dev/null; reset_state
 
+echo " one fix round per head (581):"
+check "driver: one round per head, every check finished, a red one a finding of the round" 1 \
+  "$(has_all "$AGENTS/driver.md" 'One round per head.' 'the verifier'"'"'s report, the review, and every check finished' 'shows none pending' 'A red check is a finding of this round' 'the failing test and the run')"
+check "driver: waits with the watch at most twenty minutes, names what was pending, a passing head waits for nothing" 1 \
+  "$(has_all "$AGENTS/driver.md" '(`--pr <pr>`' 'at most twenty minutes after the last of your own reports' 'name in the amendment what was still pending' 'A head every judge passes waits for nothing')"
+check "driver: the brief is checked against the project's guards before the builder starts, a forbidden criterion is a brief_defect" 1 \
+  "$(has_all "$AGENTS/driver.md" 'Check the brief against the project'"'"'s guards before the builder starts' '`git grep` its name and read the test that pins it' 'sent as a `brief_defect` now, before the build starts')"
+check "verifier: what is missing is someone else's is not_run, never fail, no round" 1 \
+  "$(has_all "$AGENTS/verifier.md" 'A verdict sends a round only for what the builder can change' 'that criterion is `not_run`' 'whose it is, the verdict is not `fail`, and no round is asked for')"
+check "verifier: a check's state as GitHub gives it, a failed check is red never pending" 1 \
+  "$(has_all "$AGENTS/verifier.md" 'written as GitHub gives it' 'a failed check is red, never pending')"
+
 echo
 CHECKS=$(wc -l < "$TALLY" | tr -d ' ')
 FAILS=$(grep -c '^FAIL$' "$TALLY")

@@ -256,6 +256,16 @@ report; `--close` uploads them and puts their ids in the contract.
   `guard_allowed` record, and whether a head nobody verified is merged is the
   driver's or the person's call.
 
+**A verdict sends a round only for what the builder can change.** When everything
+the builder can change at this head is met and what is missing is someone else's
+— a person's check after the deploy, a comment the driver posts, an answer —
+that criterion is `not_run` (recorded as `skipped` in the close) with what is
+missing and whose it is, the verdict is not `fail`, and no round is asked for.
+`fail` stays for a criterion the builder can change and did not meet.
+
+**A check's state is written as GitHub gives it** (`gh pr checks`): a failed
+check is red, never pending; pending is only what has not finished.
+
 `fail` and `not_run` both need a `reason` — one sentence a person can act on.
 Never soften a `fail` into `not_run`; they mean opposite things to whoever reads
 the item next.
