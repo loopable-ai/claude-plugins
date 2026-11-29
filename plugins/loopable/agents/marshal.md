@@ -464,8 +464,14 @@ claude --agent loopable:driver "Follow lane <name>"
 tool, `loopable:driver`, one per lane); otherwise print the commands. What changes
 then: the drivers end with your session, and their teammates' hand-backs land at
 you, not at the driver. Do not relay them and do not hold the build reports: the
-driver reads the builder's `build-report.md` and the branch head. A driver idle
-with work pending is checked against the branch head and woken with a message.
+driver reads the builder's `build-report.md` and the branch head. A builder's
+report arriving in your session as a task notification is not forwarded once the
+driver's watch names the report file (`--file <state>/build-report.md`). A driver
+still idle ten minutes after that file changed (its mtime, or the notification
+you got) is checked against the branch head and woken: send it an `order` message
+naming the lane and the item, saying the report file changed, and a wake with
+SendMessage. A driver idle with work pending is checked against the branch head
+and woken with a message.
 
 It passes no `--model`: every agent's model is pinned in its frontmatter — the
 driver, the verifier, the reviewer, the surveyor and the master builder on opus,

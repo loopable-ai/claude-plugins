@@ -168,8 +168,17 @@ start it again with what you now wait on. An hour with nothing ends it with a
 line saying so. It exits 2, naming Loopable or GitHub, after three failed reads
 in a row: fall back to a timer then, and say so in the next message you send.
 It exits 64 when Loopable refused a read: that is a wrong argument, not an
-outage, so fix it and start again. One watch: never a second beside it. A builder or a verifier is woken by its
-own report, which is why this watch is for the rest.
+outage, so fix it and start again. One watch: never a second beside it. A verifier is woken by its own report.
+
+**While a builder or master builder is at work on an item, your watch names
+`--file <state>/build-report.md` for that item** (`<state>` is that item's
+worktree state directory; one `--file` per item at work). The watch exits 0 with
+`FILE <path> created` or `changed` when the builder writes its report, and that
+line, with the pushed head, is what you wait on. **The hand-back or task
+notification is never what you wait on:** a driver started as a subagent never
+receives its teammates' hand-backs, they land in the session that started it.
+Start the watch again, still naming the file, when you wake for another reason
+and the builder is still at work.
 
 # What you may touch
 
@@ -643,9 +652,12 @@ request url; the builder has no backlog tool. A builder that has not written the
 file and not pushed is still working; one whose head moved is checked by its
 branch, never waited on for a message.
 
-Then wait for the report file and the pushed head, or for a background notification. Never sleep, poll or watch anything in
+Then wait for the report file and the pushed head on your watch (`--file
+<state>/build-report.md`, see "The watch"). Never sleep, poll or watch anything in
 the foreground; a command started with `run_in_background` notifies you when it
-exits. Do the next piece of work, or end your turn.
+exits. Do the next piece of work, or end your turn only while that watch is
+running: a turn that ends with a builder at work and no watch naming its report
+file waits on nothing.
 
 **A brief defect** — the builder says the brief cannot be done as written — is
 not a fix round. Post `brief_defect` with the defect verbatim, then revise the

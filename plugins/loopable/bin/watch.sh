@@ -9,6 +9,7 @@
 #            [--role <role>] [--self-session <uuid>]... [--self-actor <name>]
 #            [--ignore-kind <feed row kind>]...
 #            [--item <ref>]... [--lane <name>]...
+#            [--file <path>]...
 #            [--pr <number>]... [--branch <default branch>]
 #            [--deadline <label>=<when>]...
 #
@@ -25,6 +26,12 @@
 #   - a row of the change feed (414) about a named item or lane: a move, a
 #     message, a lane rewrite. The feed is only read when something is named,
 #     because a read with nothing named is the whole project;
+#   - a named file (`--file <path>`, repeatable) that is created or whose
+#     content changes after the watch started: `FILE <path> created|changed`.
+#     A file unchanged, or already there and untouched, is a baseline, not
+#     news. It is checked in the loop the watch already runs, every poll, no
+#     second process: it is how a driver learns its builder's report
+#     (`<state>/build-report.md`) is written when the hand-back does not reach it;
 #   - a named pull request whose checks complete, that is reviewed or that
 #     merges or closes; the default branch's latest completed run turning red;
 #   - a deadline (`label=<when>`: epoch seconds, which is portable; any other
@@ -79,7 +86,7 @@ die() { printf '%s\n' "$*" >&2; exit 64; }
 
 PROJECT="" ISESSION="" IPERSON="" ILANE="" IROLE="" ROLE="" SELF_SESSION="" SELF_ACTOR="" IGNORE_KINDS=""
 BRANCH=""
-ITEMS=() LANES=() PRS=() DEADLINES=()
+ITEMS=() LANES=() PRS=() DEADLINES=() FILES=()
 while [ $# -gt 0 ]; do
   [ $# -ge 2 ] || die "watch.sh: $1 takes a value."
   case "$1" in
@@ -96,6 +103,7 @@ while [ $# -gt 0 ]; do
       [[ "$2" =~ ^[0-9]{1,9}$ || "$2" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]] ||
         die "watch.sh: --item is a ref (a number) or a uuid, as the change feed reads it. Got: $2. A question is a message: pass the item it is about."
       ITEMS+=("$2") ;;
+    --file) FILES+=("$2") ;;
     --lane) LANES+=("$2") ;;
     --pr) PRS+=("$2") ;;
     --branch) BRANCH=$2 ;;
@@ -109,7 +117,7 @@ INBOXES=0
 for v in "$ISESSION" "$IPERSON" "$ILANE" "$IROLE"; do [ -n "$v" ] && INBOXES=$((INBOXES + 1)); done
 [ "$INBOXES" -le 1 ] || die "watch.sh: name one inbox: a session, a person, a lane or a role."
 [ "$INBOXES" -gt 0 ] || [ ${#ITEMS[@]} -gt 0 ] || [ ${#LANES[@]} -gt 0 ] || [ ${#PRS[@]} -gt 0 ] ||
-  [ -n "$BRANCH" ] || [ ${#DEADLINES[@]} -gt 0 ] || die "watch.sh: nothing to watch. Name an inbox, an item, a lane, a pull request, a branch or a deadline."
+  [ ${#FILES[@]} -gt 0 ] || [ -n "$BRANCH" ] || [ ${#DEADLINES[@]} -gt 0 ] || die "watch.sh: nothing to watch. Name an inbox, an item, a lane, a file, a pull request, a branch or a deadline."
 
 for tool in jq curl; do
   command -v "$tool" >/dev/null 2>&1 || die "watch.sh needs $tool on PATH."
@@ -291,12 +299,33 @@ poll_github() {
   if [ "$ok" = 1 ]; then GFAIL=0; else GFAIL=$((GFAIL + 1)); fi
 }
 
+# ------------------------------------------------------------------- files --
+# A file's signature is its checksum and size, or `absent`. The baseline is
+# taken once, at the start; a later signature that differs is the news.
+file_sig() { if [ -f "$1" ]; then cksum < "$1" 2>/dev/null || echo unreadable; else echo absent; fi; }
+FILE_SIGS=()
+for f in "${FILES[@]+"${FILES[@]}"}"; do FILE_SIGS+=("$(file_sig "$f")"); done
+poll_files() {
+  local i sig
+  for i in "${!FILES[@]}"; do
+    sig=$(file_sig "${FILES[i]}")
+    [ "$sig" = "${FILE_SIGS[i]}" ] && continue
+    if [ "${FILE_SIGS[i]}" = absent ]; then
+      emit "FILE $(printf '%s' "${FILES[i]}" | jq -Rr "$ESC"' esc') created"
+    else
+      emit "FILE $(printf '%s' "${FILES[i]}" | jq -Rr "$ESC"' esc') changed"
+    fi
+    FILE_SIGS[i]=$sig
+  done
+}
+
 # -------------------------------------------------------------------- loop --
 START=$(date +%s)
 LAST_GH=0
 while :; do
   now=$(date +%s)
   [ "$WATCH_LOOPABLE" = 0 ] || poll_loopable
+  [ ${#FILES[@]} -eq 0 ] || poll_files
   if [ "$WATCH_GH" = 1 ] && [ $((now - LAST_GH)) -ge "$GH_EVERY" ]; then LAST_GH=$now; poll_github; fi
 
   if [ -s "$STATE/refused" ]; then

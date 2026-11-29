@@ -4277,6 +4277,50 @@ check '532 start.sh and watch.sh have no bare "${array[@]}" expansion' 0 \
 check '532 ship.sh api() and the upload form use the guarded form' 2 \
   "$(grep -cE '\$\{(data|form)\[@\]\+"\$\{(data|form)\[@\]\}"\}' "$HERE/../bin/ship.sh")"
 
+# 564: a builder's report reaches its driver whoever started the driver, by
+# the report file on the driver's watch, never by the hand-back.
+echo " the report file is on the watch (564):"
+w_reset
+F564="$W/f564"; rm -rf "$F564"; mkdir -p "$F564"
+later 2 sh -c "printf 'report\n' > '$F564/build-report.md'"
+wrun 20 - --file "$F564/build-report.md"
+check "564 watch --file: a file created after the start wakes it, exit 0" 0 "$WRC"
+check "564 watch --file: and prints one line naming the path" "FILE $F564/build-report.md created" "$(cat "$W/out")"
+wait
+printf 'one\n' > "$F564/b.md"
+later 2 sh -c "printf 'two\n' > '$F564/b.md'"
+wrun 20 - --file "$F564/b.md"
+check "564 watch --file: a file whose content changes wakes it, exit 0" 0 "$WRC"
+check "564 watch --file: and says changed, naming the path" "FILE $F564/b.md changed" "$(cat "$W/out")"
+wait
+printf 'same\n' > "$F564/c.md"
+wrun 4 "LOOPABLE_WATCH_MAX=3" --file "$F564/c.md"
+check "564 watch --file: a file unchanged does not wake it for the file" 0 "$(has 'FILE ')"
+check "564 watch --file: the watch ended only by its hour, saying so" 1 "$(has 'WATCH ended')"
+printf 'same\n' > "$F564/d.md"
+later 2 touch "$F564/d.md"
+wrun 5 "LOOPABLE_WATCH_MAX=4" --file "$F564/d.md"
+check "564 watch --file: a touch with the same content is not news" 0 "$(has 'FILE ')"
+wait
+later 2 sh -c "printf 'x\n' > '$F564/f.md'"
+wrun 20 - --file "$F564/e.md" --file "$F564/f.md"
+wait
+check "564 watch --file: repeatable, the second file wakes it" "FILE $F564/f.md created" "$(grep FILE "$W/out")"
+check "564 watch --file: a file alone needs no Loopable token" 1 \
+  "$(grep -cF -- '--file) FILES+=' "$WATCH" | sed 's/^[1-9][0-9]*$/1/')"
+check "564 driver: the watch names --file <state>/build-report.md while a builder is at work" 1 \
+  "$(has_all "$AGENTS/driver.md" 'While a builder or master builder is at work on an item, your watch names `--file <state>/build-report.md` for that item')"
+check "564 driver: the hand-back or task notification is never what it waits on" 1 \
+  "$(has_all "$AGENTS/driver.md" 'The hand-back or task notification is never what you wait on')"
+check "564 driver: a turn does not end without that watch" 1 \
+  "$(has_all "$AGENTS/driver.md" 'end your turn only while that watch is running' 'no watch naming its report file waits on nothing')"
+check "564 driver: no turn may wait on 'a background notification'" 0 \
+  "$(grep -c 'or for a background notification' "$AGENTS/driver.md")"
+check "564 marshal: a report as a task notification is not forwarded once the watch names the file" 1 \
+  "$(has_all "$MARSHAL" "arriving in your session as a task notification is not forwarded once the driver's watch names the report file")"
+check "564 marshal: a driver idle ten minutes after the file changed gets an order and a wake" 1 \
+  "$(has_all "$MARSHAL" 'still idle ten minutes after that file changed' 'send it an `order` message' 'a wake with SendMessage')"
+
 echo
 CHECKS=$(wc -l < "$TALLY" | tr -d ' ')
 FAILS=$(grep -c '^FAIL$' "$TALLY")
