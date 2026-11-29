@@ -347,6 +347,11 @@ lane. Build them so that:
   vocabulary copies `bin/sync-vocabulary.mjs` writes, the locale files, the
   newest migration stamp; whatever `AGENTS.md` names) — sit in one lane, in
   sequence, however different the rest of their work is;
+- when two lanes will change the same file more than once (a run of dependency
+  bumps beside a feature branch that changes the same manifest or lockfile), you
+  write the order between them with the `orders` tool when you write the lanes,
+  and do not leave it to "whoever merges second brings main in": which lane
+  merges first, and which holds its pull requests on that file until then;
 - an item and what blocks it sit in one lane, in order;
 - the lanes carry about the same size, and each holds what a driver finishes in
   a session — at most four items in flight at once, as the driver runs them —

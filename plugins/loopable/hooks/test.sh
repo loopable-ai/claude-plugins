@@ -4323,6 +4323,18 @@ check "564 marshal: a report as a task notification is not forwarded once the wa
 check "564 marshal: a driver idle ten minutes after the file changed gets an order and a wake" 1 \
   "$(has_all "$MARSHAL" 'still idle ten minutes after that file changed' 'send it an `order` message' 'a wake with SendMessage')"
 
+# --- 565: a driver reads the orders in force before every merge ---
+check "565 driver: the merge list reads the orders before each merge, ahead of 'Save the state first'" 1 \
+  "$(tr '\n' ' ' < "$AGENTS/driver.md" | tr -s ' ' | grep -cE 'Read the orders in force immediately before each `gh pr merge`.{0,900}do not merge a pull request an order in force for your lane holds.{0,900}\*\*Save the state first\.\*\*' | sed 's/^[1-9][0-9]*$/1/')"
+check "565 driver: an outage of orders never blocks a merge and is said in merged" 1 \
+  "$(has_all "$AGENTS/driver.md" 'When `orders` cannot be reached, merge as you would have and say so in the `merged` message')"
+check "565 driver: the watch names --lane while it works a queue of merges" 1 \
+  "$(has_all "$AGENTS/driver.md" 'While you work a queue of merges, your watch names `--lane <your lane>`' '`order_written`' 'applies to the next merge, not from the next item')"
+check "565 driver: a lane rewrite waits for the next item, an order binds at once" 1 \
+  "$(has_all "$AGENTS/driver.md" 'A rewrite of the lane that arrives while an item is in flight' 'An order binds at once')"
+check "565 marshal: the order between two lanes on one file is written with the lanes" 1 \
+  "$(has_all "$MARSHAL" 'when two lanes will change the same file more than once' 'you write the order between them with the `orders` tool when you write the lanes' 'whoever merges second brings main in')"
+
 # --- 563: the driver's rule, and the Stop reminder -------------------------
 DRV="$AGENTS/driver.md"
 WATCH_SEC=$(awk '/^# The watch$/ {f = 1; next} /^# What you may touch$/ {f = 0} f' "$DRV" | tr '\n' ' ' | tr -s ' ')

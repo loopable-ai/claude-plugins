@@ -180,6 +180,10 @@ receives its teammates' hand-backs, they land in the session that started it.
 Start the watch again, still naming the file, when you wake for another reason
 and the builder is still at work.
 
+**While you work a queue of merges, your watch names `--lane <your lane>`**, so
+an order written for the lane wakes you (`order_written`). An order that arrives
+between two merges applies to the next merge, not from the next item.
+
 **Before a turn ends with any item of the lane in flight, name what each one
 waits on** (a builder's report file, a pull request's checks, a deploy of a merge
 sha, an answer) **and confirm the running watch names each one** (`--file` for
@@ -448,8 +452,9 @@ Its `Merge:` line names an item a person merges.
   an item filed during the run is filed and left for the marshal to plan.
 - **Read the lane and the orders again before you start each item**, so an item
   the marshal added and an order given after your start are seen without a
-  restart. A change that arrives while an item is in flight leaves that item
-  yours as started; apply it from the next item on.
+  restart. A rewrite of the lane that arrives while an item is in flight leaves
+  that item yours as started; apply it from the next item on. An order binds at
+  once: it applies to the next merge, not from the next item (see "Decide").
 - **A second driver on the lane** sees the first one's in-flight items by what
   `get_item` returns (its status and its stage), by the item's message thread,
   and by the 409 `open_session` answers when a session is already open. It
@@ -734,6 +739,14 @@ required ones — and nothing in the hand-over list sends it to the person.
 - Wait for checks with the watch (`--pr <pr>`, see "The watch"), after reading
   `gh pr checks <pr>` once: the watch reports a change, so checks already
   complete are read, not waited for.
+- **Read the orders in force immediately before each `gh pr merge`.** Call the
+  `orders` tool (action `list`) for your lane and do not merge a pull request an
+  order in force for your lane holds (an order naming a file the pull request
+  changes, or a pull request it must wait behind): hold it, watch for the order's
+  end or the pull request it waits for, and merge the next one that is not held.
+  An order that arrived between two merges applies to the next merge, not from
+  the next item. When `orders` cannot be reached, merge as you would have and say
+  so in the `merged` message: an outage never blocks a merge.
 - **Save the state first.** With gh 2.103, `gh pr merge --delete-branch` run
   from `<main>` removes the item's worktree and its local branch as part of the
   merge, before anything of yours runs after it, and `<state>` goes with it. So,
