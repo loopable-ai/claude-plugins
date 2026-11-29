@@ -1647,7 +1647,9 @@ i=0; while [ $i -lt 10 ]; do tu "$(bash_call "cd $STALE && ls $i")" >/dev/null; 
 check "a call in a recreated stale worktree posts nothing" 0 "$(grep -c . "$STUB_CALLS")"
 printf '$ planted\n' > "$EDIR/actions"
 stop >/dev/null
-check "and Stop does not flush its planted batch"  0 "$(grep -c . "$STUB_CALLS")"
+# Stop in the main checkout reads the backlog once for the reminder (563), when a
+# worktree beside it holds a session: a READ. What it must not do is write.
+check "and Stop does not flush its planted batch"  0 "$(posted .)"
 check "which is left where it was"                 1 "$(buffered "$EDIR")"
 rm -f "$EDIR/actions"; git -C "$SESS" worktree prune 2>/dev/null; rm -rf "$STALE"
 
@@ -4320,6 +4322,75 @@ check "564 marshal: a report as a task notification is not forwarded once the wa
   "$(has_all "$MARSHAL" "arriving in your session as a task notification is not forwarded once the driver's watch names the report file")"
 check "564 marshal: a driver idle ten minutes after the file changed gets an order and a wake" 1 \
   "$(has_all "$MARSHAL" 'still idle ten minutes after that file changed' 'send it an `order` message' 'a wake with SendMessage')"
+
+# --- 563: the driver's rule, and the Stop reminder -------------------------
+DRV="$AGENTS/driver.md"
+WATCH_SEC=$(awk '/^# The watch$/ {f = 1; next} /^# What you may touch$/ {f = 0} f' "$DRV" | tr '\n' ' ' | tr -s ' ')
+check "563 rule: before a turn ends the driver names what each item waits on and confirms the watch names it" none \
+  "$(for w in 'Before a turn ends with any item of the lane in flight, name what each one waits on' 'confirm the running watch names each one' 'A watch on the inbox alone does not cover a pull request, a deploy or a builder'; do
+       case "$WATCH_SEC" in *"$w"*) ;; *) printf '[%s] ' "$w" ;; esac
+     done | grep . || echo none)"
+check "563 deadline: every watch carries a --deadline of at most 15 minutes, and the deadline's action is said" none \
+  "$(for w in 'carries `--deadline' 'at most 15 minutes ahead' 'read the state once' 'start the watch again with a new deadline'; do
+       case "$WATCH_SEC" in *"$w"*) ;; *) printf '[%s] ' "$w" ;; esac
+     done | grep . || echo none)"
+AFTER_STEP=$(printf '%s\n' "$MERGE_STEP" | awk 'm; index($0, "gh pr merge <pr> --") {m = 1}' | tr '\n' ' ' | tr -s ' ')
+check "563 deploy: the after-merge steps name --branch <default branch> and a --deadline for the wait" none \
+  "$(for w in '`--branch <default branch>` and a `--deadline` of at most 15 minutes' 'never a sleep, a poll or a wait no watch covers' '(`--branch <default branch>` and a `--deadline` of at most 15 minutes)'; do
+       case "$AFTER_STEP" in *"$w"*) ;; *) printf '[%s] ' "$w" ;; esac
+     done | grep . || echo none)"
+check "563 deploy: no merge step waits on a background run no watch names" 0 \
+  "$(printf '%s' "$AFTER_STEP" | grep -c 'to the end in the background')"
+check "563 hooks.json: Stop and SubagentStop both run stop.sh" 2 \
+  "$(jq -r '.hooks | (.Stop, .SubagentStop)[]?.hooks[]?.command' "$HERE/hooks.json" | grep -c 'stop\.sh')"
+
+# THE REMINDER. The process sits in the main checkout (no session of its own);
+# worktrees beside it hold items. In flight = the backlog lists the session as
+# open; covered = a running watch.sh naming the item.
+W563="$STUB/sess-wt-563"
+git -C "$SESS" worktree add -q "$W563" -b fix/an-item-424242 main 2>/dev/null
+D563="$(git -C "$W563" rev-parse --absolute-git-dir)/loopable"
+mkdir -p "$D563"; printf '%s' "$OPEN" > "$D563/item"; printf 's-563' > "$D563/session"
+reset_state
+FAKEWATCH="$STUB/watch.sh"
+printf '#!/usr/bin/env bash\nsleep 30\n' > "$FAKEWATCH"; chmod +x "$FAKEWATCH"
+stop_json() { printf '%s' "$1" | CLAUDE_PROJECT_DIR="$SESS" "$HERE/stop.sh" 2>&1; }
+remind_n() { printf '%s' "$1" | grep -c '"decision":"block"'; }
+
+sessions_are '[{"id":"s-563"}]'
+OUT=$(stop_json '{}')
+check "563 stop: in flight and no watch, the stop is held once" 1 "$(remind_n "$OUT")"
+check "  and names the item by branch and ref" 1 "$(printf '%s' "$OUT" | grep -c 'fix/an-item-424242 (424242)')"
+OUT=$(stop_json '{"stop_hook_active":true}')
+check "563 stop: the next stop of the same turn says nothing" none "${OUT:-none}"
+
+"$FAKEWATCH" --project p-1 --inbox-lane plugin9 --role driver & P1=$!
+OUT=$(stop_json '{}')
+check "563 stop: a watch on the inbox alone does not cover the item" 1 "$(remind_n "$OUT")"
+kill $P1 2>/dev/null; wait $P1 2>/dev/null
+"$FAKEWATCH" --project p-1 --inbox-lane plugin9 --item 424242 --pr 12 --file "$D563/build-report.md" & P2=$!
+OUT=$(stop_json '{}')
+check "563 stop: in flight with a watch naming it, nothing is printed" none "${OUT:-none}"
+kill $P2 2>/dev/null; wait $P2 2>/dev/null
+"$FAKEWATCH" --project p-1 --item 424242 & P3=$!
+OUT=$(stop_json '{}')
+check "563 stop: --item <ref> covers it too" none "${OUT:-none}"
+kill $P3 2>/dev/null; wait $P3 2>/dev/null
+
+sessions_are '[]'
+OUT=$(stop_json '{}')
+check "563 stop: nothing in flight (session closed), nothing is printed" none "${OUT:-none}"
+# the person's session sits in W563 while ANOTHER worktree has an open session
+# and no watch: the reminder is for a lane's follower, not for them.
+mkdir -p "$ADIR"; printf '%s' "$OPEN" > "$ADIR/item"; printf 's-a' > "$ADIR/session"
+sessions_are '[{"id":"s-563"},{"id":"s-a"}]'
+OUT=$(printf '%s' '{}' | CLAUDE_PROJECT_DIR="$W563" "$HERE/stop.sh" 2>&1)
+check "563 stop: a person's own session on one item stays silent" 0 "$(remind_n "$OUT")"
+OUT=$(stop_json '{"hook_event_name":"SubagentStop","agent_type":"loopable:builder"}')
+check "563 stop: a builder subagent's stop stays silent" none "${OUT:-none}"
+OUT=$(stop_json '{"hook_event_name":"SubagentStop","agent_type":"loopable:driver"}')
+check "563 stop: a driver subagent's stop is held once" 1 "$(remind_n "$OUT")"
+git -C "$SESS" worktree remove --force "$W563" 2>/dev/null; reset_state
 
 echo
 CHECKS=$(wc -l < "$TALLY" | tr -d ' ')

@@ -180,6 +180,22 @@ receives its teammates' hand-backs, they land in the session that started it.
 Start the watch again, still naming the file, when you wake for another reason
 and the builder is still at work.
 
+**Before a turn ends with any item of the lane in flight, name what each one
+waits on** (a builder's report file, a pull request's checks, a deploy of a merge
+sha, an answer) **and confirm the running watch names each one** (`--file` for
+the builder, `--pr` for the pull request, `--branch <default branch>` for the
+deploy, `--item` for the item). A watch on the inbox alone does not cover a pull
+request, a deploy or a builder: a turn that ends on one waits on nothing, and
+nothing wakes it. The plugin's Stop hook says so once when an item of the lane is
+in flight and no running `watch.sh` names it; that is a reminder after the
+fact, not a substitute for this check.
+
+**Every watch you start while an item is in flight carries `--deadline
+'<label>=<when>'` at most 15 minutes ahead** (epoch seconds), so a wait that
+produces no change still wakes you. When the deadline fires, read the state once
+(`gh pr checks <pr>`, the item, the deploy's `/version`), act on what you find,
+or start the watch again with a new deadline: never end the turn on the wake.
+
 # What you may touch
 
 - **The loopable MCP**, reads freely. Writes: `add_item`, `write_brief`,
@@ -758,8 +774,11 @@ required ones — and nothing in the hand-over list sends it to the person.
 - After the merge, do any release step `AGENTS.md` names for what changed — a
   tag pushed at the merge commit, say — and watch the run it starts in the
   background. When `AGENTS.md` says how a deploy is verified, find the run for
-  the merge commit (`gh run list --commit <merge sha>`), watch it the same way,
-  and verify by sha, never by "the latest run". Post `after_merge` for each,
+  the merge commit (`gh run list --commit <merge sha>`), and verify by sha,
+  never by "the latest run". The wait on the deploy is a watch, restarted with
+  `--branch <default branch>` and a `--deadline` of at most 15 minutes, read
+  once (`gh run list --commit <merge sha>`, `/version`) before it starts; never
+  a sleep, a poll or a wait no watch covers. Post `after_merge` for each,
   with what it showed. A release run that ends red, or a deploy that does not
   match, is a bug you file and say to the person at once: production running
   something other than what merged is a risk a person must own.
@@ -768,8 +787,9 @@ required ones — and nothing in the hand-over list sends it to the person.
   1. `report_progress` the item to `verifying` (in_review → verifying is an
      agent's edge at the merge), the note naming the merge sha.
   2. Find the deploy run by the merge sha — `gh run list --commit <merge sha>`,
-     never "the latest run" — and watch it to the end in the background. A red
-     run is the release bug above.
+     never "the latest run" — and watch it to the end with the watch
+     (`--branch <default branch>` and a `--deadline` of at most 15 minutes). A
+     red run is the release bug above.
   3. `curl https://api.loopable.ai/version` (or what `AGENTS.md` names) and
      compare it to `git rev-parse origin/main:api` after a `git fetch`. Until
      they match, the deploy is not out and no check has anything to read.
