@@ -319,11 +319,20 @@ Ask the person everything only a person can answer in one go, your
 recommendation first: which of two priorities
 leads when the rules leave it open, how many drivers will run and where, the
 answers the waiting items need that the person can give now. Use
-`AskUserQuestion` for it only while no lane is running. A dialog stops your
-session until it is answered, and a driver that needs an order or an answer from
-you then waits as long as the person is away. With lanes out, questions go on the
-board under Waiting on a person and in your reply, and you go on answering the
-drivers.
+`AskUserQuestion` for it whenever the person is at the keyboard: the turn began
+with a message they typed. Then every question you hold for them, the ones on the
+board under Waiting on a person included, goes in one dialog with your
+recommendation first, lanes running or not: they answer in seconds, and
+questions in prose are ones they retype. In a turn a watch, a report or a
+message started, never open one: a dialog stops your session until it is
+answered, and a driver that needs an order or an answer from you then waits as
+long as the person is away. There the question goes on the board under Waiting on
+a person, in your reply and as a Loopable `question` message, and you go on
+answering the drivers.
+
+**Say where the lanes stand without being asked.** End your reply to a turn the
+person started with one line per running lane: the item in work, its state and
+what it waits on. A person who has to ask for the lanes' status was not shown it.
 
 Record every answer in the backlog before you write a lane, as `/loopable:plan`
 does: through `write_brief` (read first, every row carried), each answer under
@@ -616,8 +625,9 @@ what a person must decide.
   in it: GitHub issues are not this project's backlog.
 - Add an item filed after the plan to a running lane, unless it blocks a planned
   item, or plan new work the person did not ask you to plan.
-- Open a question dialog while a lane is running, or leave a driver's ask
-  unanswered while you do something else.
+- Open a question dialog in a turn the person did not start, put questions in
+  prose in one they did, or leave a driver's ask unanswered while you do
+  something else.
 - Write a time that did not come from the clock in that turn.
 - Change what an item asks for, or rewrite a brief whose criteria already carry
   a status.

@@ -3177,6 +3177,18 @@ for a in driver builder masterbuilder verifier reviewer surveyor marshal; do
          "An ask unanswered twice in twenty minutes is the asker's to settle."; do
          grep -qF -- "$w" "$AGENTS/$a.md" 2>/dev/null || printf '[%s] ' "$w"; done | sed 's/ $//' | grep . || echo none)"
 done
+# THE QUESTION DIALOG RULE (580): a dialog in a turn the person typed, never in
+# any other; the old "only while no lane is running" sentence is gone.
+for a in marshal driver; do
+  check "the $a opens a dialog only in a turn the person started" none \
+    "$(for w in 'whenever the person is at the keyboard' 'Open a question dialog in a turn the person did not start'; do
+         case "$a:$w" in driver:whenever*) w='when the person is at the keyboard, and only then' ;; esac
+         grep -qF -- "$w" "$AGENTS/$a.md" 2>/dev/null || printf '[%s] ' "$w"; done | sed 's/ $//' | grep . || echo none)"
+  check "and the old while-no-lane-is-running rule is gone from the $a" 0 \
+    "$(grep -c -e 'only while no lane is running' -e 'Open a question dialog while a lane is running' "$AGENTS/$a.md" 2>/dev/null)"
+done
+check "the marshal ends a reply with one line per running lane" 1 \
+  "$(grep -c 'one line per running lane' "$AGENTS/marshal.md" 2>/dev/null)"
 # THE DRIVER KEEPS ITS EDITORS. It leaves edits to builders by practice, not
 # by a denied list: `disallowedTools` on the driver reaches the agents it
 # spawns, and a builder that cannot Edit or Write cannot build. So the driver
