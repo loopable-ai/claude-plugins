@@ -7,7 +7,7 @@
 #            [--inbox-session <uuid> | --inbox-person <uuid> | --inbox-lane <name>
 #             | --inbox-role <role>]
 #            [--role <role>] [--self-session <uuid>]... [--self-actor <name>]
-#            [--ignore-kind <feed row kind>]...
+#            [--ignore-kind <feed row kind>]... [--ignore-path-writes]
 #            [--item <ref>]... [--lane <name>]...
 #            [--file <path>]...
 #            [--pr <number>]... [--branch <default branch>]
@@ -56,6 +56,16 @@
 #   --ignore-kind <kind>   (repeatable) drops feed rows of that kind. It drops
 #                          a person's rows of the same kind with them, so
 #                          prefer --self-session.
+#   --ignore-path-writes   (no value) keeps the watch running through a
+#                          lane_written row that only adds or removes a held
+#                          path ("lane <name> path added|removed"), which a
+#                          lane's driver writes for every path it holds. A
+#                          lane's rewrite, its end, an item added or removed
+#                          and a lane created still wake it: the other
+#                          lane_written rows stay news, so this is not
+#                          --ignore-kind lane_written. One flag on the watch,
+#                          never a loop that restarts it: a message arriving
+#                          between two runs is never reported.
 #   --role <role>          also drops the feed's messages sent BY that role
 #                          (the summary names the sender's role), which also
 #                          hides another agent of the same role.
@@ -85,9 +95,10 @@ MAX_FAILS=3
 die() { printf '%s\n' "$*" >&2; exit 64; }
 
 PROJECT="" ISESSION="" IPERSON="" ILANE="" IROLE="" ROLE="" SELF_SESSION="" SELF_ACTOR="" IGNORE_KINDS=""
-BRANCH=""
+BRANCH="" IGNORE_PATH_WRITES=0
 ITEMS=() LANES=() PRS=() DEADLINES=() FILES=()
 while [ $# -gt 0 ]; do
+  if [ "$1" = --ignore-path-writes ]; then IGNORE_PATH_WRITES=1; shift; continue; fi
   [ $# -ge 2 ] || die "watch.sh: $1 takes a value."
   case "$1" in
     --project) PROJECT=$2 ;;
@@ -227,12 +238,13 @@ feed_poll() {
   fi
   r=$(lget "$(feed_url "$CCURSOR")") && jq -e '.changes' >/dev/null 2>&1 <<<"$r" || return 1
   CCURSOR=$(jq -r --arg c "$CCURSOR" '.cursor // $c' <<<"$r")
-  jq -r --arg role "$ROLE" --arg actor "$SELF_ACTOR" --arg kinds "$IGNORE_KINDS" --arg self "$SELF_SESSION" "$ESC"'
+  jq -r --arg role "$ROLE" --arg actor "$SELF_ACTOR" --arg kinds "$IGNORE_KINDS" --arg self "$SELF_SESSION" --argjson nopath "$IGNORE_PATH_WRITES" "$ESC"'
     ($kinds | split(",")) as $skip
     | .changes[]
     | select(($actor == "" or .actor != $actor)
              and ($self == "" or ((.session // "") as $f | ($self | split(",") | index($f)) == null))
              and ((.kind as $k | $skip | index($k)) == null)
+             and ($nopath == 0 or .kind != "lane_written" or ((.summary // "") | test("^lane .+ path (added|removed)$") | not))
              and (($role == "" or .kind != "message") or (.summary | test("^[a-z_]+ " + $role + " to ") | not)))
     | "CHANGE \(.kind | esc) item \(.item // "-" | esc) lane \(.lane // "-" | esc) at \(.at // "-" | esc): \((.summary // "")[0:400] | esc)"' \
     <<<"$r" >> "$OUT"

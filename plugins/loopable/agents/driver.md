@@ -453,6 +453,10 @@ answers. When the lane and the brief differ, the brief's newest revision
 governs, and you say which line differed. Its `Stops` say what parks an item.
 Its `Merge:` line names an item a person merges.
 
+- **A merged item leaves the lane's paths, never the lane's items.** When an
+  item merges, remove its held paths from the lane and keep the item, so
+  the lane read shows it merged and the ended lane still lists every item it ran and the
+  board's counts keep them. Never remove a merged item from the lane.
 - **Take only its items, in its order:** the refs under its `## <ref> <title>`
   headings, in the order of its `## Order` and the blocking links. When the lane
   is done, stop: say what merged, what is parked and what you filed, send
@@ -509,9 +513,10 @@ asks; it never refuses, and no hook blocks an edit because of a hold.
   appears.
 - **The lane tool takes the item's uuid** (from `get_item`) in every `item_id`,
   never its ref; a message takes the ref, as a string.
-- **When an item merges, is parked or leaves**, `remove_path` each of its paths
-  (by the `path_id` the lane's `get` lists it under) and `remove_item` it; a lane's body is true when it lists what is in flight and
-  nothing else.
+- **When an item merges**, `remove_path` each of its paths (by the `path_id` the
+  lane's `get` lists it under) and keep the item. **When it is parked or
+  leaves**, `remove_path` each of its paths and `remove_item` it. A lane's body
+  is true when it lists what is in flight and nothing else.
 - **When the lane is done** (everything merged, parked or handed back), `end` it
   (it releases its items) and then send `lane_ended`.
 
@@ -792,7 +797,7 @@ required ones — and nothing in the hand-over list sends it to the person.
   `pass`: the pull request number, the merge commit's sha and your one sentence
   of why, naming any finding that went to a follow-up.
 - Then keep the lane true ("Your lane is true"): `remove_path` the item's held
-  and shared paths and `remove_item` it, and when the merge changed a file
+  and shared paths and keep the item (never `remove_item` a merged one), and when the merge changed a file
   another lane holds or shares, send that lane the `notice`.
 - Then `git worktree list --porcelain`. When `<wt>` is gone (or `prunable`),
   post `worktree_removed` on the session id you saved — the path, the branch

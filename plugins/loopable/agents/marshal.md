@@ -118,6 +118,12 @@ lane is held behind, `--branch <default branch>` so a red main wakes you,
 `<when>` in epoch seconds, and `--inbox-role marshal --role marshal`: every message addressed to the
 marshal wakes you, whoever or whichever lane it named, and `--role` hides the
 messages you sent on a lane you watch (you have no session of your own to name).
+Add `--ignore-path-writes` for the lanes you run: a lane's driver writes a
+`lane_written` row for every path it holds or releases (`lane <name> path
+added`, `path removed`), and each of those would wake you for nothing, while a
+loop of your own that restarts the watch loses the messages that arrive between
+two runs. The option skips only those rows; a rewrite, the lane's end and an
+item added or removed still wake you.
 Do not `--ignore-kind` `lane_written` or `order_written`: another's rewrite of
 a lane is news, and yours (which carry no session) wake you once, as the
 confirmation they landed. A message to you about a lane you also watch prints twice, once as `MESSAGE` and once as `CHANGE`, and is one message. The watch reports a change, not a state: read

@@ -3785,6 +3785,35 @@ wrun 20 - --item 418 --lane alpha
 check "a rewrite of a named lane wakes it" 1 "$(has 'CHANGE lane_written item - lane Alpha')"
 wait
 w_reset
+# --ignore-path-writes (593): a held path added or removed does not end the
+# watch; an item removed does, and says so.
+later 2 w_chg 6 - alpha - lane_written "lane alpha path added"
+later 3 w_chg 7 - alpha - lane_written "lane alpha path removed"
+later 5 w_chg 8 - alpha - lane_written "lane alpha item removed"
+wrun 20 - --lane alpha --ignore-path-writes
+check "path writes do not end the watch, an item removal does" 1 "$(has 'lane alpha item removed')"
+check "and the path writes are not printed" 0 "$(grep -cE 'path (added|removed)' "$W/out")"
+check "it ran past the path writes (not before the item removal)" 1 "$([ "$WSEC" -ge 4 ] && echo 1 || echo 0)"
+wait
+w_reset
+later 2 w_chg 6 - alpha - lane_written "lane alpha rewritten"
+wrun 20 - --lane alpha --ignore-path-writes
+check "a rewrite still wakes it with the option" 1 "$(has 'lane alpha rewritten')"
+wait
+w_reset
+later 2 w_chg 6 - alpha - lane_written "lane alpha path added"
+wrun 20 - --lane alpha
+check "without the option a path write wakes it as before" 1 "$(has 'lane alpha path added')"
+wait
+w_reset
+check "no driver line tells it to remove_item a merged item (the merge bullet and the after-merge step)" 0 \
+  "$(tr '\n' ' ' < "$AGENTS/driver.md" | tr -s ' ' | grep -oE 'When an item merges, is parked or leaves|and shared paths and `remove_item` it' | grep -c .)"
+check "the marshal names --ignore-path-writes and still forbids ignoring lane_written" 2 \
+  "$({ tr '\n' ' ' < "$AGENTS/marshal.md" | tr -s ' ' | grep -qF -- '--ignore-path-writes' && echo y
+       tr '\n' ' ' < "$AGENTS/marshal.md" | tr -s ' ' | grep -qF -- 'Do not `--ignore-kind` `lane_written`' && echo y; } | grep -c y)"
+check "the driver removes a merged item's paths from its lane and never the item" 1 \
+  "$(tr '\n' ' ' < "$AGENTS/driver.md" | tr -s ' ' | grep -qF 'A merged item leaves the lane'"'"'s paths, never the lane'"'"'s items' && echo 1 || echo 0)"
+w_reset
 later 2 w_chg 6 418 - - message "build_report builder to driver - mine, sent by this role"
 later 4 w_chg 8 418 - - message "verify_report verifier to driver - for me"
 wrun 20 - --item 418 --role builder
