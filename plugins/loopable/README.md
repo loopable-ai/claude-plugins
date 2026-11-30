@@ -512,6 +512,30 @@ person, or parked, without a question mid-run. `test.sh` holds the skill's
 frontmatter (`disable-model-invocation`, so only a person starts it) and that
 it names `write_brief` and `link_items` and no plan file.
 
+## What the last days teach
+
+```
+/loopable:retro [hours]
+```
+
+`skills/retro/SKILL.md`, a port of fountain's retro skill (0.6.40) with Loopable's
+own record as the source. It runs `scripts/retro-signals.py` over the last `hours`
+(48 by default), which writes one JSON line per signal with its `type`, `role`,
+`lane`, `item`, `round`, `at` and `quote`, judging nothing. **Rounds, amendments,
+verdicts and escalations come from Loopable** with the agent token (the sessions
+closed `fail` or `not_run`, and the messages to the builder, the master builder and
+the driver); **the local transcripts are read only for what Loopable does not hold**:
+what the person typed to a marshal or a driver, a command the permission check
+refused, a command not found, a command that failed three times in one session. With
+Loopable unreachable the script says so and still lists the transcript signals; with
+no session and no message in the window it exits 2 with a line. The skill reads the
+file as data, groups the signals by cause and prints lessons, each with its
+evidence, scope and where it would go (an agent's definition, `AGENTS.md`, a brief
+rule). **It changes no file and no item**: the person decides, and a lesson Loopable
+had no record of is a gap for the learning loop's own items (291, 292). Python 3,
+standard library only; `scripts/test-retro-signals.sh` tests it offline and is run by
+`hooks/test.sh`.
+
 ## The driver
 
 ```

@@ -4432,6 +4432,15 @@ check "verifier: what is missing is someone else's is not_run, never fail, no ro
 check "verifier: a check's state as GitHub gives it, a failed check is red never pending" 1 \
   "$(has_all "$AGENTS/verifier.md" 'written as GitHub gives it' 'a failed check is red, never pending')"
 
+echo " /loopable:retro (583):"
+RETRO_OUT=$("$HERE/../scripts/test-retro-signals.sh" 2>&1)
+check "retro: scripts/test-retro-signals.sh passes offline ($(printf '%s' "$RETRO_OUT" | tail -1))" 0 \
+  "$(printf '%s' "$RETRO_OUT" | grep -c '^FAIL')"
+check "retro: the test counted its checks" 1 "$(printf '%s' "$RETRO_OUT" | grep -cE '^[1-9][0-9]+ checks$')"
+check "retro: the skill is named, runs the script, reads Loopable first and changes no file and no item" 1 \
+  "$(has_all "$HERE/../skills/retro/SKILL.md" 'name: retro' 'scripts/retro-signals.py' '--hours <hours>' '48 when none' 'come from Loopable' 'You change no file and no item' 'Exit 2 means no session and no message')"
+check "retro: the README names the skill" 1 "$(has_all "$HERE/../README.md" '/loopable:retro [hours]' 'It changes no file and no item')"
+
 echo
 CHECKS=$(wc -l < "$TALLY" | tr -d ' ')
 FAILS=$(grep -c '^FAIL$' "$TALLY")
