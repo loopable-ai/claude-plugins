@@ -401,6 +401,27 @@ loopable_tool_repo() { # loopable_tool_repo <hook input json> -> a toplevel, or 
 # So the entry is bound to the path: <common>/worktrees/<name>/gitdir, which
 # git writes and the target cannot, must name <toplevel>/.git; and the common
 # dir itself belongs only to the main worktree, the list's first line.
+# THE OWNER OF A WORKTREE (578): the claude process the session that started it
+# runs in, as "<pid>:<start time>" (the start time keeps a reused pid apart).
+# bin/start.sh records it beside the worktree's session and the Stop reminder
+# reads its own, so a stop counts only the worktrees its own session started.
+# Non-zero, and nothing printed, where no ancestor is a claude process.
+loopable_owner() {
+  local q=$$ n=0 args b c
+  while [ -n "$q" ] && [ "$q" -gt 1 ] 2>/dev/null && [ "$n" -lt 40 ]; do
+    args=$(ps -o args= -p "$q" 2>/dev/null) || return 1
+    # read, not `set -- $args`: a one-word command line has no $2, which `set -u`
+    # turns into an abort with a line on stderr, and a word may glob.
+    b=""; c=""; read -r b c _ <<<"$args" || true; b=${b##*/}; c=${c##*/}
+    if [ "$b" = claude ] || { [ "$c" = claude ] && case "$b" in node|bash|sh|zsh) true ;; *) false ;; esac; }; then
+      printf '%s:%s' "$q" "$(ps -o lstart= -p "$q" 2>/dev/null | tr -s ' ' | sed 's/^ //')"
+      return 0
+    fi
+    q=$(ps -o ppid= -p "$q" 2>/dev/null | tr -d ' ')
+    n=$((n + 1))
+  done
+  return 1
+}
 loopable_resolved() { # loopable_resolved <dir> -> its physical path, or non-zero
   (cd -P "$1" 2>/dev/null && pwd -P)
 }

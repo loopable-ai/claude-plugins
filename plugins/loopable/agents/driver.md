@@ -817,7 +817,11 @@ required ones — and nothing in the hand-over list sends it to the person.
   never by "the latest run". The wait on the deploy is a watch, restarted with
   `--branch <default branch>` and a `--deadline` of at most 15 minutes, read
   once (`gh run list --commit <merge sha>`, `/version`) before it starts; never
-  a sleep, a poll or a wait no watch covers. Post `after_merge` for each,
+  a sleep, a poll or a wait no watch covers. **A release tag's run is not on the
+  default branch**, so that argument does not cover it: watch it with `--branch
+  <tag name>` (a tag's run carries the tag as its branch, so `gh run list
+  --branch <tag name>` finds it, and `--branch loopable-plugin-v<version>` names
+  it), with the same `--deadline`. Post `after_merge` for each,
   with what it showed. A release run that ends red, or a deploy that does not
   match, is a bug you file and say to the person at once: production running
   something other than what merged is a risk a person must own.

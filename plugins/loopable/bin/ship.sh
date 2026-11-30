@@ -571,8 +571,8 @@ findings() {
   # The reviewer's own last word, which is a line in its report. Grepped
   # rather than parsed: the report is for people, and only this one line has
   # to be machine-readable.
-  grep -iE '^[[:space:]]*(ship|hold)[[:space:]]+—' "$REVIEW_MD" | tail -1 |
-    sed -E 's|^[[:space:]]*||' | awk 'NF {print "Verdict: " $0}'
+  grep -iE '^[[:space:]]*(verdict:[[:space:]]*)?(ship|hold)[[:space:]]+—' "$REVIEW_MD" | tail -1 |
+    sed -E 's|^[[:space:]]*([Vv][Ee][Rr][Dd][Ii][Cc][Tt]:[[:space:]]*)?||' | awk 'NF {print "Verdict: " $0}'
 }
 
 BODY="$STATE/pr-body.md"
@@ -761,8 +761,8 @@ say "Posting the reports as messages on $ITEM"
 post_message verify_report verifier \
   "$(jq -nc --arg v "$VERDICT" --arg r "$REASON" --argjson c "$CRITERIA" \
      '{verdict: $v, reason: $r, criteria: $c}')" "$VERIFY_MD"
-REVIEW_VERDICT=$(grep -iE '^[[:space:]]*(ship|hold)[[:space:]]+—' "$REVIEW_MD" 2>/dev/null | tail -1 |
-  sed -E 's|^[[:space:]]*||')
+REVIEW_VERDICT=$(grep -iE '^[[:space:]]*(verdict:[[:space:]]*)?(ship|hold)[[:space:]]+—' "$REVIEW_MD" 2>/dev/null | tail -1 |
+  sed -E 's|^[[:space:]]*([Vv][Ee][Rr][Dd][Ii][Cc][Tt]:[[:space:]]*)?||')
 # The findings by severity: each "- [blocking|should|nit] <where>: ..." line of
 # the report, grouped under its tag, so a person and the driver read them as
 # data and not from the prose.

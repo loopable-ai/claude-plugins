@@ -613,6 +613,8 @@ $WARNINGS" ||
   if [ -n "$GITDIR" ] && mkdir -p "$GITDIR/loopable" 2>/dev/null; then
     printf '%s' "$ITEM_ID" > "$GITDIR/loopable/item"
     printf '%s' "$SESSION" > "$GITDIR/loopable/session"
+    # Whose worktree this is, for the Stop reminder (578); nothing where no claude runs this.
+    OWNER=$(loopable_owner) && printf '%s' "$OWNER" > "$GITDIR/loopable/owner"
   fi
 else
   # NOT FATAL, and the one place that is true: the worktree is made and the

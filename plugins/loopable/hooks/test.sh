@@ -200,6 +200,8 @@ case "$U" in
     [ -n "${STUB_MESSAGE_FAIL:-}" ] && answer '{"message":"refused"}' 500
     answer '{"message":{"id":"m-1"}}' 201 ;;
   */agent/whoami)  answer '{"id":"me-1","projects":[{"id":"p-1"}]}' ;;
+  # The project's lanes, each with the items it holds (the Stop reminder, 578).
+  */lanes\?*|*/lanes) answer "$(cat "${STUB_LANES:-/dev/null}")" ;;
   */items)         answer "$(cat "$STUB_ITEMS")" ;;
   # The brief pack, under its two doors — BOTH BEFORE `*/items/*`, which would
   # otherwise swallow them. The routes themselves need the same ordering for
@@ -2858,6 +2860,15 @@ check "with rounds/0 present the messages name round 2" "2 2" \
   "$(msgs | jq -r '.round' | tr '\n' ' ' | sed 's/ $//' | awk '{print $1" "$2}')"
 rm -rf "$SDIR2/rounds"
 cp "$STUB/gh-calls.keep" "$STUB_GH_CALLS"; cp "$STUB/calls.keep" "$STUB_CALLS"
+# A REVIEW THAT ENDS "Verdict: ship — ..." (578) is a verdict like a bare "ship — ...".
+report pass met met
+printf '# Review\n\n## Findings\n- [nit] b.sh:2: two\n\nVerdict: ship — only a nit\n' > "$SDIR2/review.md"
+run_ship --close
+check "578 a review ending 'Verdict: ship — ...' gives its verdict, without the prefix" "ship — only a nit" \
+  "$(msgs | jq -r 'select(.type == "review_report") | .fields.verdict')"
+check "578  and the comment says it once" 1 "$(grep -c '^Verdict: ship — only a nit$' "$STUB_PR_COMMENT")"
+report pass met met
+cp "$STUB/gh-calls.keep" "$STUB_GH_CALLS"; cp "$STUB/calls.keep" "$STUB_CALLS"
 # A FAILURE TO POST IS PRINTED AND DOES NOT FAIL THE SHIP.
 cp "$STUB_GH_CALLS" "$STUB/gh-calls.keep"; cp "$STUB_CALLS" "$STUB/calls.keep"
 report pass met met
@@ -4410,8 +4421,15 @@ later 2 sh -c "printf 'x\n' > '$F564/f.md'"
 wrun 20 - --file "$F564/e.md" --file "$F564/f.md"
 wait
 check "564 watch --file: repeatable, the second file wakes it" "FILE $F564/f.md created" "$(grep FILE "$W/out")"
-check "564 watch --file: a file alone needs no Loopable token" 1 \
-  "$(grep -cF -- '--file) FILES+=' "$WATCH" | sed 's/^[1-9][0-9]*$/1/')"
+# RUN, not read (578): with no token, no Loopable and no network, a file alone
+# starts, waits and wakes on the file; a script that asked for a token would exit 2.
+later 2 sh -c "printf 'x\n' > '$F564/tokenless.md'"
+env -u LOOPABLE_TOKEN LOOPABLE_TOKEN_FILE=/nonexistent LOOPABLE_API_URL=http://127.0.0.1:9 PATH="$W:$PATH" \
+  LOOPABLE_WATCH_EVERY=1 timeout 20 "$WATCH" --file "$F564/tokenless.md" > "$W/out" 2> "$W/err"
+WRC=$?
+wait
+check "564 watch --file: a file alone needs no Loopable token (run with none)" "0 FILE $F564/tokenless.md created 0" \
+  "$WRC $(cat "$W/out") $(grep -c 'no token' "$W/err")"
 check "564 driver: the watch names --file <state>/build-report.md while a builder is at work" 1 \
   "$(has_all "$AGENTS/driver.md" 'While a builder or master builder is at work on an item, your watch names `--file <state>/build-report.md` for that item')"
 check "564 driver: the hand-back or task notification is never what it waits on" 1 \
@@ -4431,7 +4449,8 @@ check "565 driver: the merge list reads the orders before each merge, ahead of '
 check "565 driver: an outage of orders never blocks a merge and is said in merged" 1 \
   "$(has_all "$AGENTS/driver.md" 'When `orders` cannot be reached, merge as you would have and say so in the `merged` message')"
 check "565 driver: the watch names --lane while it works a queue of merges" 1 \
-  "$(has_all "$AGENTS/driver.md" 'While you work a queue of merges, your watch names `--lane <your lane>`' '`order_written`' 'applies to the next merge, not from the next item')"
+  "$(awk 'BEGIN {RS = ""} index($0, "While you work a queue of merges") {print}' "$AGENTS/driver.md" > "$STUB/p565.txt"
+     has_all "$STUB/p565.txt" 'While you work a queue of merges, your watch names `--lane <your lane>`' '`order_written`' 'applies to the next merge, not from the next item')"
 check "565 driver: a lane rewrite waits for the next item, an order binds at once" 1 \
   "$(has_all "$AGENTS/driver.md" 'A rewrite of the lane that arrives while an item is in flight' 'An order binds at once')"
 check "565 marshal: the order between two lanes on one file is written with the lanes" 1 \
@@ -4453,6 +4472,10 @@ check "563 deploy: the after-merge steps name --branch <default branch> and a --
   "$(for w in '`--branch <default branch>` and a `--deadline` of at most 15 minutes' 'never a sleep, a poll or a wait no watch covers' '(`--branch <default branch>` and a `--deadline` of at most 15 minutes)'; do
        case "$AFTER_STEP" in *"$w"*) ;; *) printf '[%s] ' "$w" ;; esac
      done | grep . || echo none)"
+check "578 driver: a release tag's run is waited on with --branch <tag name>, since it is not on the default branch" none \
+  "$(for w in 'A release tag'"'"'s run is not on the default branch' 'watch it with `--branch <tag name>`' '`--branch loopable-plugin-v<version>` names it'; do
+       case "$AFTER_STEP" in *"$w"*) ;; *) printf '[%s] ' "$w" ;; esac
+     done | grep . || echo none)"
 check "563 deploy: no merge step waits on a background run no watch names" 0 \
   "$(printf '%s' "$AFTER_STEP" | grep -c 'to the end in the background')"
 check "563 hooks.json: Stop and SubagentStop both run stop.sh" 2 \
@@ -4461,35 +4484,122 @@ check "563 hooks.json: Stop and SubagentStop both run stop.sh" 2 \
 # THE REMINDER. The process sits in the main checkout (no session of its own);
 # worktrees beside it hold items. In flight = the backlog lists the session as
 # open; covered = a running watch.sh naming the item.
-W563="$STUB/sess-wt-563"
+# The session id is made up per run (578): a fixed one can sit inside another
+# copy of this suite's paths and command lines when two run at once.
+S563="s-563-$$-$RANDOM-x"
+W563="$SESS/.loopable/worktrees/wt-563-$$"
+mkdir -p "$SESS/.loopable/worktrees"
 git -C "$SESS" worktree add -q "$W563" -b fix/an-item-424242 main 2>/dev/null
 D563="$(git -C "$W563" rev-parse --absolute-git-dir)/loopable"
-mkdir -p "$D563"; printf '%s' "$OPEN" > "$D563/item"; printf 's-563' > "$D563/session"
+mkdir -p "$D563"; printf '%s' "$OPEN" > "$D563/item"; printf '%s' "$S563" > "$D563/session"
 reset_state
 FAKEWATCH="$STUB/watch.sh"
 printf '#!/usr/bin/env bash\nsleep 30\n' > "$FAKEWATCH"; chmod +x "$FAKEWATCH"
-stop_json() { printf '%s' "$1" | CLAUDE_PROJECT_DIR="$SESS" "$HERE/stop.sh" 2>&1; }
+# The hook runs under a program named claude, as in life: its own watches are the
+# ones that descend from it (578).
+mkdir -p "$STUB/bin"; printf '#!/usr/bin/env bash\n"$@"\n' > "$STUB/bin/claude"; chmod +x "$STUB/bin/claude"
+stop_json() { stop_own "$1"; }
+# the same, with a watch that the SAME claude process started (its own)
+# OWN_FILES: the owner files this claude process writes before it stops, as /loopable:start
+# does for the worktrees it starts (578); a worktree whose file it did not write is another's.
+printf '#!/usr/bin/env bash\nstop=$1; shift; inp=$(cat)\n. "$LIBSH"\nfor f in $OWN_FILES; do loopable_owner > "$f"; done\nif [ $# -gt 0 ]; then "$FAKEWATCH" "$@" 2>/dev/null & w=$!; sleep 1; fi\nprintf "%%s" "$inp" | "$stop"\n[ -z "${w:-}" ] || { pkill -P $w 2>/dev/null; kill $w 2>/dev/null; }\n' > "$STUB/bin/session"; chmod +x "$STUB/bin/session"
+export FAKEWATCH; LIBSH="$HERE/lib.sh"; export LIBSH
+OWN_FILES="$D563/owner"; export OWN_FILES
+stop_own() { local j=$1; shift; printf '%s' "$j" | CLAUDE_PROJECT_DIR="$SESS" "$STUB/bin/claude" "$STUB/bin/session" "$HERE/stop.sh" "$@" 2>&1; }
 remind_n() { printf '%s' "$1" | grep -c '"decision":"block"'; }
+# (The fake watch's stderr is dropped in the stub above: killing its `sleep` made
+# its bash print "Terminated" into the hook's output now and then — CI, 578.)
+# NO CLAUDE ABOVE, AND A ONE-WORD COMMAND LINE ON THE WAY (578): under `set -u`
+# the owner lookup is a quiet non-zero, never an abort with a line on stderr —
+# which is how a CI runner's process tree turned two silent stops into output.
+mkdir -p "$STUB/ps578"
+printf '#!/usr/bin/env bash\ncase "$*" in *args=*) echo init ;; *ppid=*) echo 1 ;; esac\n' > "$STUB/ps578/ps"; chmod +x "$STUB/ps578/ps"
+check "578 owner: no claude ancestor, a one-word command line on the way: non-zero, nothing printed" "rc=1" \
+  "$(PATH="$STUB/ps578:$PATH" bash -c 'set -u; . "$1"; o=$(loopable_owner) || echo "rc=$?"; printf "%s" "$o"' _ "$LIBSH" 2>&1)"
 
-sessions_are '[{"id":"s-563"}]'
+sessions_are "[{\"id\":\"$S563\"}]"
 OUT=$(stop_json '{}')
 check "563 stop: in flight and no watch, the stop is held once" 1 "$(remind_n "$OUT")"
 check "  and names the item by branch and ref" 1 "$(printf '%s' "$OUT" | grep -c 'fix/an-item-424242 (424242)')"
 OUT=$(stop_json '{"stop_hook_active":true}')
 check "563 stop: the next stop of the same turn says nothing" none "${OUT:-none}"
 
-"$FAKEWATCH" --project p-1 --inbox-lane plugin9 --role driver & P1=$!
-OUT=$(stop_json '{}')
+OUT=$(stop_own '{}' --project p-1 --inbox-lane plugin9 --role driver)
 check "563 stop: a watch on the inbox alone does not cover the item" 1 "$(remind_n "$OUT")"
-kill $P1 2>/dev/null; wait $P1 2>/dev/null
-"$FAKEWATCH" --project p-1 --inbox-lane plugin9 --item 424242 --pr 12 --file "$D563/build-report.md" & P2=$!
-OUT=$(stop_json '{}')
+OUT=$(stop_own '{}' --project p-1 --inbox-lane plugin9 --item 424242 --pr 12 --file "$D563/build-report.md")
 check "563 stop: in flight with a watch naming it, nothing is printed" none "${OUT:-none}"
-kill $P2 2>/dev/null; wait $P2 2>/dev/null
-"$FAKEWATCH" --project p-1 --item 424242 & P3=$!
-OUT=$(stop_json '{}')
+OUT=$(stop_own '{}' --project p-1 --item 424242)
 check "563 stop: --item <ref> covers it too" none "${OUT:-none}"
-kill $P3 2>/dev/null; wait $P3 2>/dev/null
+
+# 578: ANOTHER SESSION'S WATCH covers nothing, and ANOTHER CHECKOUT'S WORKTREE counts for nothing.
+sessions_are "[{\"id\":\"$S563\"}]"
+"$STUB/bin/claude" "$FAKEWATCH" --project p-1 --item 424242 & P4=$!
+sleep 1
+OUT=$(stop_json '{}')
+check "578 stop: a watch of another session naming the item is not cover" 1 "$(remind_n "$OUT")"
+pkill -P $P4 2>/dev/null; kill $P4 2>/dev/null; wait $P4 2>/dev/null
+# TWO WORKTREES UNDER ONE CHECKOUT, one this session started and one another's:
+# only the first is counted (578).
+S2="s-578-$$-$RANDOM-x"; W2="$SESS/.loopable/worktrees/wt-578-$$"
+git -C "$SESS" worktree add -q "$W2" -b fix/another-item-535353 main 2>/dev/null
+D2="$(git -C "$W2" rev-parse --absolute-git-dir)/loopable"
+OTHER578=22222222-2222-4222-8222-000000000578
+mkdir -p "$D2"; printf '%s' "$OTHER578" > "$D2/item"; printf '%s' "$S2" > "$D2/session"; printf '1:another session' > "$D2/owner"
+sessions_are "[{\"id\":\"$S563\"},{\"id\":\"$S2\"}]"
+OUT=$(stop_json '{}')
+check "578 stop: of two worktrees under one checkout only the stopping session's own is named" "1 0" \
+  "$(printf '%s' "$OUT" | grep -c 'fix/an-item-424242') $(printf '%s' "$OUT" | grep -c 'fix/another-item-535353')"
+OUT=$(OWN_FILES="" stop_json '{}')
+check "578 stop: a session that started neither worktree is not held by them" none "${OUT:-none}"
+rm -f "$D2/owner"
+OUT=$(OWN_FILES="" stop_json '{}')
+check "578 stop: a worktree with no owner on file is counted for nobody" none "${OUT:-none}"
+# DRIVERS THAT ARE SUBAGENTS OF ONE MARSHAL (578): every one of them runs in the
+# marshal's claude process, so both worktrees carry the SAME owner and every
+# watch descends from the same claude. The lane tells them apart: lane plugin9
+# holds 424242 and lane plugin11 holds 535353, and the stopping driver's own
+# transcript says which lane it follows (its first prompt; a meta line before it
+# and a later prompt naming another lane are not it).
+export STUB_LANES="$STUB/lanes"
+jq -nc --arg a "$OPEN" --arg b "$OTHER578" '{lanes: [
+  {name: "Plugin9", items: [{item_id: $a, ref: "424242"}]},
+  {name: "plugin11", items: [{item_id: $b, ref: "535353"}]}]}' > "$STUB_LANES"
+TR578="$STUB/transcript-578.jsonl"
+{ jq -nc '{type: "summary", summary: "Follow lane plugin11"}'
+  jq -nc '{type: "user", isMeta: true, message: {role: "user", content: "Caveat: Follow lane plugin11"}}'
+  jq -nc '{type: "user", message: {role: "user", content: "<teammate-message teammate_id=\"team-lead\" summary=\"Drive lane plugin9\">\nFollow lane plugin9\n\nYou are started as a subagent of the marshal."}}'
+  jq -nc '{type: "user", message: {role: "user", content: [{type: "text", text: "Follow lane plugin11"}]}}'
+} > "$TR578"
+SUBSTOP=$(jq -nc --arg t "$TR578" '{hook_event_name: "SubagentStop", agent_type: "loopable:driver", agent_id: "adriver-plugin9-1", agent_transcript_path: $t}')
+sessions_are "[{\"id\":\"$S563\"},{\"id\":\"$S2\"}]"
+OUT=$(OWN_FILES="$D563/owner $D2/owner" stop_own "$SUBSTOP")
+check "578 subagents: of two worktrees of one claude process under one checkout, only the stopping driver's lane's is named" "1 1 0" \
+  "$(remind_n "$OUT") $(printf '%s' "$OUT" | grep -c 'fix/an-item-424242') $(printf '%s' "$OUT" | grep -c 'fix/another-item-535353')"
+OUT=$(OWN_FILES="$D563/owner $D2/owner" stop_own "$SUBSTOP" --project p-1 --inbox-lane plugin11 --role driver --item 424242)
+check "578 subagents: another driver's watch in the same claude process naming the item is not cover" 1 "$(remind_n "$OUT")"
+OUT=$(OWN_FILES="$D563/owner $D2/owner" stop_own "$SUBSTOP" --project p-1 --inbox-lane plugin9 --role driver --item 424242)
+check "578 subagents: the stopping driver's own watch (its --inbox-lane) naming the item covers it" none "${OUT:-none}"
+# THE MARSHAL'S OWN WATCH (578, round 5) runs in the same claude process and
+# names the lane and the item (marshal.md: --inbox-role marshal --role marshal,
+# --lane <name>, --item <ref>); it is no driver's cover.
+OUT=$(OWN_FILES="$D563/owner $D2/owner" stop_own "$SUBSTOP" --project p-1 --inbox-role marshal --role marshal --lane plugin9 --item 424242)
+check "578 subagents: the marshal's watch in the same claude process naming the lane and the item is not cover" 1 "$(remind_n "$OUT")"
+OUT=$(OWN_FILES="$D563/owner $D2/owner" stop_own "$SUBSTOP" --project p-1 --inbox-lane plugin9 --role marshal --item 424242)
+check "578 subagents: a watch with --role marshal is not a driver's cover even naming its inbox lane" 1 "$(remind_n "$OUT")"
+OUT=$(OWN_FILES="$D563/owner $D2/owner" stop_own "$(jq -nc --arg t "$TR578" '{hook_event_name: "SubagentStop", agent_type: "driver-plugin9", agent_transcript_path: $t}')")
+check "578 subagents: a driver teammate whose agent_type is driver-<lane> is held once" 1 "$(remind_n "$OUT")"
+OUT=$(OWN_FILES="$D563/owner $D2/owner" stop_own "$(jq -nc '{hook_event_name: "SubagentStop", agent_type: "loopable:driver"}')")
+check "578 subagents: a driver subagent whose lane cannot be read is held by nothing" none "${OUT:-none}"
+rm -f "$D563/owner" "$D2/owner"
+OUT=$(OWN_FILES="" stop_own "$(jq -nc --arg t "$TR578" '{transcript_path: $t}')")
+check "578 stop: a driver on a lane counts its lane's worktree with no owner on file, and only that one" "1 1 0" \
+  "$(remind_n "$OUT") $(printf '%s' "$OUT" | grep -c 'fix/an-item-424242') $(printf '%s' "$OUT" | grep -c 'fix/another-item-535353')"
+printf '{"lanes":[]}' > "$STUB_LANES"
+OUT=$(OWN_FILES="" stop_own "$(jq -nc --arg t "$TR578" '{transcript_path: $t}')")
+check "578 stop: a lane the backlog does not list holds nothing" none "${OUT:-none}"
+jq -nc --arg a "$OPEN" '{lanes: [{name: "plugin9", items: [{item_id: $a, ref: "424242"}]}]}' > "$STUB_LANES"
+git -C "$SESS" worktree remove --force "$W2" 2>/dev/null
+sessions_are "[{\"id\":\"$S563\"}]"
 
 sessions_are '[]'
 OUT=$(stop_json '{}')
@@ -4497,14 +4607,14 @@ check "563 stop: nothing in flight (session closed), nothing is printed" none "$
 # the person's session sits in W563 while ANOTHER worktree has an open session
 # and no watch: the reminder is for a lane's follower, not for them.
 mkdir -p "$ADIR"; printf '%s' "$OPEN" > "$ADIR/item"; printf 's-a' > "$ADIR/session"
-sessions_are '[{"id":"s-563"},{"id":"s-a"}]'
+sessions_are "[{\"id\":\"$S563\"},{\"id\":\"s-a\"}]"
 OUT=$(printf '%s' '{}' | CLAUDE_PROJECT_DIR="$W563" "$HERE/stop.sh" 2>&1)
 check "563 stop: a person's own session on one item stays silent" 0 "$(remind_n "$OUT")"
 OUT=$(stop_json '{"hook_event_name":"SubagentStop","agent_type":"loopable:builder"}')
 check "563 stop: a builder subagent's stop stays silent" none "${OUT:-none}"
-OUT=$(stop_json '{"hook_event_name":"SubagentStop","agent_type":"loopable:driver"}')
+OUT=$(stop_json "$SUBSTOP")
 check "563 stop: a driver subagent's stop is held once" 1 "$(remind_n "$OUT")"
-git -C "$SESS" worktree remove --force "$W563" 2>/dev/null; reset_state
+git -C "$SESS" worktree remove --force "$W563" 2>/dev/null; reset_state; : > "$STUB_LANES"
 
 echo " one fix round per head (581):"
 check "driver: one round per head, every check finished, a red one a finding of the round" 1 \
