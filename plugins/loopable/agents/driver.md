@@ -519,6 +519,11 @@ asks; it never refuses, and no hook blocks an edit because of a hold.
   is true when it lists what is in flight and nothing else.
 - **When the lane is done** (everything merged, parked or handed back), `end` it
   (it releases its items) and then send `lane_ended`.
+- **Change your lane only with the narrow writes** (`add_path`, `remove_path`,
+  `add_item`, `end`), and never with `rewrite`, at the end of the lane as at any
+  other time: `rewrite` replaces the lane whole and drops the stops it does not
+  send, so the lane's record loses the rules it ran by. The marshal's own
+  rewrites send the whole lane on purpose; yours never do.
 
 **Before an item starts, ask who holds its paths.** Read `lane_holds` with the
 item's files (`paths`, files and never folders: a lane that holds a folder is

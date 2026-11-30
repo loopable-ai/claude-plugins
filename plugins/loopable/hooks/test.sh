@@ -4495,6 +4495,16 @@ done
 check "verifier: a screenshot is an absolute path in the evidence directory, never relative, never in the checkout, an unset variable fails the write" 1 \
   "$(has_all "$AGENTS/verifier.md" 'absolute path in the evidence directory' '`--prepare` named' '(under `<wt gitdir>/loopable/`)' 'never to a relative path' 'never into the checkout' 'the write fails when it is not')"
 
+echo " a driver never rewrites its lane (569):"
+check "driver: a lane changes only with the narrow writes, never rewrite, because rewrite replaces the lane whole and drops the stops it does not send" 1 \
+  "$(tr '\n' ' ' < "$AGENTS/driver.md" | tr -s ' ' | grep -cF '**Change your lane only with the narrow writes** (`add_path`, `remove_path`, `add_item`, `end`), and never with `rewrite`')"
+check "driver: the rewrite sentence gives the reason" 1 \
+  "$(has_all "$AGENTS/driver.md" '`rewrite` replaces the lane whole and drops the stops it does not' 'send, so the lane')"
+check "driver: no sentence tells the driver to rewrite a lane, whatever the wrap or the form (every \`rewrite\` is the never-rule or its reason)" 0 \
+  "$(tr '\n' ' ' < "$AGENTS/driver.md" | tr -s ' ' |
+     grep -oiE '.{0,12}(`rewrite`|rewrite (the|your|it|its|a) ).{0,24}' |
+     grep -viE 'never with `rewrite`|`rewrite` replaces the lane whole' | grep -c .)"
+
 echo " the verdict for what is someone else's (587):"
 check "verifier: not_run covers a run met except for what someone else owes, and the criterion is written status skipped, never not_run" 1 \
   "$(has_all "$AGENTS/verifier.md" 'every criterion the builder can change is met and what remains is someone else' 'the verdict is `not_run`, with a `reason` naming what is missing and whose it is' 'In `verify.json` that criterion is written `status: skipped`' 'its evidence naming what is missing and whose it is')"
