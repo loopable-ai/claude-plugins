@@ -64,13 +64,13 @@ failure of yours, not caution.
 
 Everything else is yours to do. Asking is not handing over: a question only the
 person can answer — what the brief means, a choice it leaves open — is asked once,
-in one line, and the rest of the work goes on meanwhile. A brief's `Answered:` and
+in one line (in a turn the person typed, in the question dialog below), and the rest of the work goes on meanwhile. A brief's `Answered:` and
 `Decided in advance:` lines, which `/loopable:plan` writes, are questions already
 asked and answered: never ask them again.
 
 **Ask in a question dialog when the person is at the keyboard, and only then.**
 They are there when the turn began with a message they typed: every question you
-hold for them goes in one `AskUserQuestion`, your recommendation first in each.
+hold for them goes in as few `AskUserQuestion` calls as it takes, at most four questions each, one after another in this turn, your recommendation first in each.
 In any other turn (a watch, a report or a message woke you) never open one: a
 dialog stops your session until answered, no report is read and every teammate
 waits with you. There the question is a Loopable `question` message and a line in

@@ -3187,6 +3187,19 @@ for a in marshal driver; do
   check "and the old while-no-lane-is-running rule is gone from the $a" 0 \
     "$(grep -c -e 'only while no lane is running' -e 'Open a question dialog while a lane is running' "$AGENTS/$a.md" 2>/dev/null)"
 done
+# 586: as few calls as it takes, four questions each; the parts a later edit drops.
+for a in marshal driver; do
+  check "the $a asks in as few AskUserQuestion calls as it takes, four each, in this turn" none \
+    "$(for w in 'as few `AskUserQuestion` calls as it takes' 'at most four questions each' 'one after another in this turn' 'Loopable `question` message'; do
+         grep -qF -- "$w" "$AGENTS/$a.md" 2>/dev/null || printf '[%s] ' "$w"; done | sed 's/ $//' | grep . || echo none)"
+  check "and the $a no longer says one dialog or one AskUserQuestion" 0 \
+    "$(grep -c -e 'goes in one dialog' -e 'in one `AskUserQuestion`' "$AGENTS/$a.md" 2>/dev/null)"
+done
+check "the marshal says lanes running or not, Waiting on a person included" none \
+  "$(for w in 'lanes running or not' 'Waiting on a person included'; do
+       grep -qF -- "$w" "$AGENTS/marshal.md" 2>/dev/null || printf '[%s] ' "$w"; done | sed 's/ $//' | grep . || echo none)"
+check "the driver's ask-once line points at the dialog for a turn the person typed" 1 \
+  "$(grep -c 'in a turn the person typed, in the question dialog below' "$AGENTS/driver.md" 2>/dev/null)"
 check "the marshal ends a reply with one line per running lane" 1 \
   "$(grep -c 'one line per running lane' "$AGENTS/marshal.md" 2>/dev/null)"
 # THE DRIVER KEEPS ITS EDITORS. It leaves edits to builders by practice, not

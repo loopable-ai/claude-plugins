@@ -327,7 +327,7 @@ leads when the rules leave it open, how many drivers will run and where, the
 answers the waiting items need that the person can give now. Use
 `AskUserQuestion` for it whenever the person is at the keyboard: the turn began
 with a message they typed. Then every question you hold for them, the ones on the
-board under Waiting on a person included, goes in one dialog with your
+board under Waiting on a person included, goes in as few `AskUserQuestion` calls as it takes, at most four questions each, one after another in this turn, your
 recommendation first, lanes running or not: they answer in seconds, and
 questions in prose are ones they retype. In a turn a watch, a report or a
 message started, never open one: a dialog stops your session until it is
