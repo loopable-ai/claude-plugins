@@ -158,6 +158,9 @@ if [ -n "${STUB_SLOW:-}" ] && { [ -z "${STUB_SLOW_ONLY:-}" ] || [[ $U =~ $STUB_S
   if [ -n "$MT" ] && [ "$MT" -lt "$STUB_SLOW" ]; then sleep "$MT"; exit 28; fi
   sleep "$STUB_SLOW"
 fi
+# A LOOKUP THAT FAILS WITH A CURL EXIT (598): STUB_EXIT is the exit code (22 for an
+# HTTP error, 7 for no connection), for the URLs matching STUB_EXIT_ONLY.
+if [ -n "${STUB_EXIT:-}" ] && [[ $U =~ ${STUB_EXIT_ONLY:-.} ]]; then exit "$STUB_EXIT"; fi
 # THE CLAIM CAN FAIL ON ITS OWN (359): the pack was read, the worktree made, and
 # then the report is refused. Recorded first, so a case can see it was tried.
 # ANOTHER START LANDING MEANWHILE: the driver runs several from one checkout,
@@ -199,7 +202,8 @@ case "$U" in
   */messages)
     [ -n "${STUB_MESSAGE_FAIL:-}" ] && answer '{"message":"refused"}' 500
     answer '{"message":{"id":"m-1"}}' 201 ;;
-  */agent/whoami)  answer '{"id":"me-1","projects":[{"id":"p-1"}]}' ;;
+  */agent/whoami)  [ -n "${STUB_WHOAMI:-}" ] && answer "$STUB_WHOAMI"
+                   answer '{"id":"me-1","projects":[{"id":"p-1"}]}' ;;
   # The project's lanes, each with the items it holds (the Stop reminder, 578).
   */lanes\?*|*/lanes) answer "$(cat "${STUB_LANES:-/dev/null}")" ;;
   */items)         answer "$(cat "$STUB_ITEMS")" ;;
@@ -2016,6 +2020,21 @@ STUB_SLOW=3 LOOPABLE_MAX_TIME=1 run_start "$READY" >/dev/null; OUT=$(cat "$STUB/
 check "a project lookup that timed out — exits non-zero" 1 "$RC"
 check "  says it timed out after 1s"       1 "$(printf '%s\n' "$OUT" | grep -c 'timed out after 1s')"
 check "  and does not say the token sees more than one" 0 "$(printf '%s\n' "$OUT" | grep -c 'more than one')"
+# 598: a lookup that failed some other way (curl 22, 7) says it failed, not that the token sees many.
+for X in 22 7; do
+  STUB_EXIT=$X STUB_EXIT_ONLY='whoami' run_start "$READY" >/dev/null; OUT=$(cat "$STUB/out")
+  check "598 a project lookup that failed with curl $X — exits non-zero" 1 "$RC"
+  check "  says the lookup failed, with the curl exit $X" 1 "$(printf '%s\n' "$OUT" | grep -c "lookup failed.*curl exit $X")"
+  check "  and does not say the token sees more than one" 0 "$(printf '%s\n' "$OUT" | grep -c 'more than one')"
+done
+# 598: several projects still says so; none, or a body that is no project list, says what it saw.
+STUB_WHOAMI='{"id":"me-1","projects":[{"id":"p-1"},{"id":"p-2"}]}' run_start "$READY" >/dev/null; OUT=$(cat "$STUB/out")
+check "598 a lookup that answered with several projects — start.sh says the token can see more than one" 1 "$(printf '%s\n' "$OUT" | grep -c 'can see more than one')"
+for W in '{"id":"me-1","projects":[]}' 'not json'; do
+  STUB_WHOAMI="$W" run_start "$READY" >/dev/null; OUT=$(cat "$STUB/out")
+  check "598 a lookup that answered '$W' — start.sh says it saw no project, not more than one" "1 0" \
+    "$(printf '%s\n' "$OUT" | grep -c 'answered with no project') $(printf '%s\n' "$OUT" | grep -c 'more than one')"
+done
 start_config "start: sh $STUB/mkwt.sh <type>/x-<slug>"
 # The session-open timeout says it timed out (558): only the POST of the
 # session is slow, the rest answers at once.
@@ -2681,6 +2700,19 @@ STUB_SLOW=3 LOOPABLE_MAX_TIME=1 run_ship --prepare
 check "a project lookup that timed out — exits non-zero" 1 "$RC"
 check "  says it timed out after 1s"   1 "$(shipped | grep -c 'timed out after 1s')"
 check "  and does not say the token sees more than one" 0 "$(shipped | grep -c 'more than one')"
+for X in 22 7; do
+  STUB_EXIT=$X STUB_EXIT_ONLY='whoami' run_ship --prepare
+  check "598 a project lookup that failed with curl $X — exits non-zero" 1 "$RC"
+  check "  says the lookup failed, with the curl exit $X" 1 "$(shipped | grep -c "lookup failed.*curl exit $X")"
+  check "  and does not say the token sees more than one" 0 "$(shipped | grep -c 'more than one')"
+done
+STUB_WHOAMI='{"id":"me-1","projects":[{"id":"p-1"},{"id":"p-2"}]}' run_ship --prepare
+check "598 a lookup that answered with several projects — ship.sh says the token can see more than one" 1 "$(shipped | grep -c 'can see more than one')"
+for W in '{"id":"me-1","projects":[]}' 'not json'; do
+  STUB_WHOAMI="$W" run_ship --prepare
+  check "598 a lookup that answered '$W' — ship.sh says it saw no project, not more than one" "1 0" \
+    "$(shipped | grep -c 'answered with no project') $(shipped | grep -c 'more than one')"
+done
 printf 'project: p-1\npaths:\n  - apps/loopable\n' > "$SHP/.loopable.yaml"
 
 echo
@@ -3298,7 +3330,7 @@ for a in marshal driver; do
 done
 # 586: as few calls as it takes, four questions each; the parts a later edit drops.
 for a in marshal driver; do
-  check "the $a asks in as few AskUserQuestion calls as it takes, four each, in this turn" none \
+  check "the $a asks in as few AskUserQuestion calls as it takes, at most four questions each, one after another in this turn, and a Loopable question message otherwise" none \
     "$(for w in 'as few `AskUserQuestion` calls as it takes' 'at most four questions each' 'one after another in this turn' 'Loopable `question` message'; do
          grep -qF -- "$w" "$AGENTS/$a.md" 2>/dev/null || printf '[%s] ' "$w"; done | sed 's/ $//' | grep . || echo none)"
   check "and the $a no longer says one dialog or one AskUserQuestion" 0 \
@@ -4566,7 +4598,7 @@ FAKEWATCH="$STUB/watch.sh"
 printf '#!/usr/bin/env bash\nsleep 30\n' > "$FAKEWATCH"; chmod +x "$FAKEWATCH"
 # The hook runs under a program named claude, as in life: its own watches are the
 # ones that descend from it (578).
-mkdir -p "$STUB/bin"; printf '#!/usr/bin/env bash\n"$@"\n' > "$STUB/bin/claude"; chmod +x "$STUB/bin/claude"
+mkdir -p "$STUB/bin"; printf '#!/usr/bin/env bash\n[ "${1:-}" != --agent ] || shift 2\n"$@"\n' > "$STUB/bin/claude"; chmod +x "$STUB/bin/claude"
 stop_json() { stop_own "$1"; }
 # the same, with a watch that the SAME claude process started (its own)
 # OWN_FILES: the owner files this claude process writes before it stops, as /loopable:start
@@ -4575,6 +4607,8 @@ printf '#!/usr/bin/env bash\nstop=$1; shift; inp=$(cat)\n. "$LIBSH"\nfor f in $O
 export FAKEWATCH; LIBSH="$HERE/lib.sh"; export LIBSH
 OWN_FILES="$D563/owner"; export OWN_FILES
 stop_own() { local j=$1; shift; printf '%s' "$j" | CLAUDE_PROJECT_DIR="$SESS" "$STUB/bin/claude" "$STUB/bin/session" "$HERE/stop.sh" "$@" 2>&1; }
+# the marshal's own session: its claude process is started with --agent loopable:marshal (598)
+stop_marshal() { local j=$1; shift; printf '%s' "$j" | CLAUDE_PROJECT_DIR="$SESS" "$STUB/bin/claude" --agent loopable:marshal "$STUB/bin/session" "$HERE/stop.sh" "$@" 2>&1; }
 remind_n() { printf '%s' "$1" | grep -c '"decision":"block"'; }
 # (The fake watch's stderr is dropped in the stub above: killing its `sleep` made
 # its bash print "Terminated" into the hook's output now and then — CI, 578.)
@@ -4655,6 +4689,26 @@ OUT=$(OWN_FILES="$D563/owner $D2/owner" stop_own "$SUBSTOP" --project p-1 --inbo
 check "578 subagents: the marshal's watch in the same claude process naming the lane and the item is not cover" 1 "$(remind_n "$OUT")"
 OUT=$(OWN_FILES="$D563/owner $D2/owner" stop_own "$SUBSTOP" --project p-1 --inbox-lane plugin9 --role marshal --item 424242)
 check "578 subagents: a watch with --role marshal is not a driver's cover even naming its inbox lane" 1 "$(remind_n "$OUT")"
+OUT=$(OWN_FILES="$D563/owner $D2/owner" stop_own "$SUBSTOP" --project p-1 --inbox-lane plugin9 --role Marshal --item 424242)
+check "598 subagents: --role Marshal is excluded without regard to case, as --inbox-lane is matched" 1 "$(remind_n "$OUT")"
+# 598: A MAIN SESSION THAT FOLLOWS NO LANE does not count a worktree whose item an
+# open lane holds (the drivers' worktrees, when the marshal starts them as subagents),
+# and still counts one whose item no open lane holds.
+jq -nc --arg a "$OPEN" '{lanes: [{name: "plugin9", items: [{item_id: $a, ref: "424242"}]}]}' > "$STUB_LANES"
+# a solo driver's claude carries no --agent marshal: it skips nothing
+OUT=$(OWN_FILES="$D563/owner $D2/owner" stop_own '{}')
+check "598 stop: a driver run as its own claude, its own lane holding its item, still counts both worktrees" "1 1 1" \
+  "$(remind_n "$OUT") $(printf '%s' "$OUT" | grep -c 'fix/an-item-424242') $(printf '%s' "$OUT" | grep -c 'fix/another-item-535353')"
+OUT=$(OWN_FILES="$D563/owner $D2/owner" stop_marshal '{}')
+check "598 stop: the marshal's own session, no lane: a worktree an open lane holds is not counted, one no lane holds is" "1 0 1" \
+  "$(remind_n "$OUT") $(printf '%s' "$OUT" | grep -c 'fix/an-item-424242') $(printf '%s' "$OUT" | grep -c 'fix/another-item-535353')"
+printf '{"lanes":[]}' > "$STUB_LANES"
+OUT=$(OWN_FILES="$D563/owner $D2/owner" stop_marshal '{}')
+check "598 stop: the marshal's own session and no open lane holds either, both count as before" "1 1 1" \
+  "$(remind_n "$OUT") $(printf '%s' "$OUT" | grep -c 'fix/an-item-424242') $(printf '%s' "$OUT" | grep -c 'fix/another-item-535353')"
+jq -nc --arg a "$OPEN" --arg b "$OTHER578" '{lanes: [
+  {name: "Plugin9", items: [{item_id: $a, ref: "424242"}]},
+  {name: "plugin11", items: [{item_id: $b, ref: "535353"}]}]}' > "$STUB_LANES"
 OUT=$(OWN_FILES="$D563/owner $D2/owner" stop_own "$(jq -nc --arg t "$TR578" '{hook_event_name: "SubagentStop", agent_type: "driver-plugin9", agent_transcript_path: $t}')")
 check "578 subagents: a driver teammate whose agent_type is driver-<lane> is held once" 1 "$(remind_n "$OUT")"
 OUT=$(OWN_FILES="$D563/owner $D2/owner" stop_own "$(jq -nc '{hook_event_name: "SubagentStop", agent_type: "loopable:driver"}')")
@@ -4703,7 +4757,7 @@ check "verifier: a check's state as GitHub gives it, a failed check is red never
 
 echo " the round an amendment carries (589):"
 check "driver: an amendment carries the round it starts, never the one it answers, and no new assign follows it" 1 \
-  "$(has_all "$AGENTS/driver.md" '**An `amendment` carries the round it starts, never the round it answers:**' 'the number of rounds directories plus one at the time it is sent' 'the amendment for the first fix round is round 2' 'no new `assign` follows it')"
+  "$(has_all "$AGENTS/driver.md" '**An `amendment` carries the round it starts, never the round it answers:**' 'the number of rounds directories plus one at the time it is sent' 'the amendment for the first fix round is round 2' 'no new `assign` to the implementer follows')"
 
 echo " /loopable:retro (583):"
 RETRO_OUT=$("$HERE/../scripts/test-retro-signals.sh" 2>&1)
@@ -4727,10 +4781,10 @@ check "driver: a lane changes only with the narrow writes, never rewrite, becaus
   "$(tr '\n' ' ' < "$AGENTS/driver.md" | tr -s ' ' | grep -cF '**Change your lane only with the narrow writes** (`add_path`, `remove_path`, `add_item`, `end`), and never with `rewrite`')"
 check "driver: the rewrite sentence gives the reason" 1 \
   "$(has_all "$AGENTS/driver.md" '`rewrite` replaces the lane whole and drops the stops it does not' 'send, so the lane')"
-check "driver: no sentence tells the driver to rewrite a lane, whatever the wrap or the form (every \`rewrite\` is the never-rule or its reason)" 0 \
+check "driver: no sentence tells the driver to rewrite a lane: after the never-rule and its reason are taken out, no backticked \`rewrite\` and no plain rewrite followed by the, your, it, its, a, with or to is left (a plain Rewrite with nothing after it is not caught)" 0 \
   "$(tr '\n' ' ' < "$AGENTS/driver.md" | tr -s ' ' |
-     grep -oiE '.{0,12}(`rewrite`|rewrite (the|your|it|its|a) ).{0,24}' |
-     grep -viE 'never with `rewrite`|`rewrite` replaces the lane whole' | grep -c .)"
+     sed -e 's/never with `rewrite`//g' -e 's/`rewrite` replaces the lane whole//g' |
+     grep -oiE '.{0,12}(`rewrite`|rewrite (the|your|it|its|a|with|to)[ ,.]).{0,24}' | grep -c .)"
 
 echo " the verdict for what is someone else's (587):"
 check "verifier: not_run covers a run met except for what someone else owes, and the criterion is written status skipped, never not_run" 1 \

@@ -64,13 +64,16 @@ failure of yours, not caution.
 
 Everything else is yours to do. Asking is not handing over: a question only the
 person can answer — what the brief means, a choice it leaves open — is asked once,
-in one line (in a turn the person typed, in the question dialog below), and the rest of the work goes on meanwhile. A brief's `Answered:` and
+in one line (in a turn the person typed, in the question dialog below), and the
+rest of the work goes on meanwhile. A brief's `Answered:` and
 `Decided in advance:` lines, which `/loopable:plan` writes, are questions already
 asked and answered: never ask them again.
 
 **Ask in a question dialog when the person is at the keyboard, and only then.**
 They are there when the turn began with a message they typed: every question you
-hold for them goes in as few `AskUserQuestion` calls as it takes, at most four questions each, one after another in this turn, your recommendation first in each.
+hold for them goes in as few `AskUserQuestion` calls as it takes,
+at most four questions each, one after another in this turn, your
+recommendation first in each.
 In any other turn (a watch, a report or a message woke you) never open one: a
 dialog stops your session until answered, no report is read and every teammate
 waits with you. There the question is a Loopable `question` message and a line in
@@ -127,10 +130,10 @@ answer, go on, say so in the report, and send the message when it answers.
 **What you send, as `from_role: driver`, each with the round and the head:** an
 `assign` to the builder, to the verifier and to the reviewer when you spawn them;
 an `amendment` for a fix round with every finding at its path and line, which is
-the message that starts that round (no new `assign` follows it); an `escalate` to the master builder with the
-diagnosis; a `park` with the reason; `merged` with the pull request; a
-`file_request` to another lane and a `notice` to the lanes a change touches
-(both under "Your lane is true"). A
+the message that starts that round (no new `assign` to the implementer follows
+it); an `escalate` to the master builder with the diagnosis; a `park` with the
+reason; `merged` with the pull request; a `file_request` to another lane and a
+`notice` to the lanes a change touches (both under "Your lane is true"). A
 `brief_defect` the builder reports is posted as one, with the defect verbatim.
 
 **The subagents have no backlog tools on purpose** (the hook suite pins it), so
@@ -145,9 +148,14 @@ a `question`, and silence is the acknowledgement. A lane's end is yours to send
 as a `lane_ended` message, and only yours: the marshal reads it.
 
 **A message's round starts at 1** and is the number of `<state>/rounds/<n>`
-directories plus one, the rule `ship.sh` numbers its reports by (the directory `n`
-itself starts at 0). **An `amendment` carries the round it starts, never the round it answers:** the number of rounds directories plus one at the time it is sent. With `rounds/0` the only directory, the amendment for the first fix round is round 2, even though it answers round 1's reports. **A `question`, yours or a subagent's, carries its default
-and its deadline in `fields`**, so rule three has a clock to count from.
+directories plus one, the rule `ship.sh` numbers its reports by (the directory
+`n` itself starts at 0).
+**An `amendment` carries the round it starts, never the round it answers:**
+the number of rounds directories plus one at the time it is sent. With
+`rounds/0` the only directory, the amendment for the first fix round is round 2,
+even though it answers round 1's reports. **A `question`, yours or a
+subagent's, carries its default and its deadline in `fields`**, so rule three
+has a clock to count from.
 
 # The watch
 
@@ -516,7 +524,8 @@ asks; it never refuses, and no hook blocks an edit because of a hold.
 - **When an item merges**, `remove_path` each of its paths (by the `path_id` the
   lane's `get` lists it under) and keep the item. **When it is parked or
   leaves**, `remove_path` each of its paths and `remove_item` it. A lane's body
-  is true when it lists what is in flight and nothing else.
+  is true when its paths are only those of the items in flight, and its items
+  are the ones in flight and the ones it has merged.
 - **When the lane is done** (everything merged, parked or handed back), `end` it
   (it releases its items) and then send `lane_ended`.
 - **Change your lane only with the narrow writes** (`add_path`, `remove_path`,

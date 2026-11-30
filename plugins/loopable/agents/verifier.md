@@ -115,7 +115,8 @@ it, and it is a rule rather than a preference:
   No `>` or `>>` into the working tree, no `sed -i`, no `tee`, no `git`
   anything that writes (no `commit`, `checkout`, `stash`, `restore`, `apply`).
 - The **only** paths you write in the repository are inside `.git/loopable/` —
-  your two report files and the evidence directory. That directory is inside
+  your two report files and the evidence directory
+  (`<wt gitdir>/loopable/evidence/`). That directory is inside
   the git directory, so nothing you write there can be committed even by
   accident.
 - Outside it, your scratchpad is shared with every agent of the session.

@@ -99,6 +99,23 @@ loopable_stop_lane() { # loopable_stop_lane <transcript> -> the lane its first p
   [[ $l =~ ^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$ ]] || return 1
   printf '%s' "$l"
 }
+# Is this session the marshal's? Its claude process (the nearest ancestor that is
+# claude) carries --agent <name>marshal, or the stop itself names the agent.
+loopable_is_marshal() {
+  case "$AGENT_TYPE" in marshal|*:marshal|*-marshal) return 0 ;; esac
+  local q=$$ n=0 args b c
+  while [ -n "$q" ] && [ "$q" -gt 1 ] 2>/dev/null && [ "$n" -lt 40 ]; do
+    args=$(ps -o args= -p "$q" 2>/dev/null) || return 1
+    b=""; c=""; read -r b c _ <<<"$args" || true; b=${b##*/}; c=${c##*/}
+    if [ "$b" = claude ] || { [ "$c" = claude ] && case "$b" in node|bash|sh|zsh) true ;; *) false ;; esac; }; then
+      printf '%s\n' "$args" | grep -qE -e '--agent[ =]([A-Za-z0-9_-]+:)?marshal( |$)'
+      return
+    fi
+    q=$(ps -o ppid= -p "$q" 2>/dev/null | tr -d ' ')
+    n=$((n + 1))
+  done
+  return 1
+}
 loopable_remind() {
   [ "$ACTIVE" = true ] && return 0
   if [ "$EVENT" = SubagentStop ]; then
@@ -107,7 +124,7 @@ loopable_remind() {
     case "$AGENT_TYPE" in driver|*:driver|*-driver|driver-*) ;; *) return 0 ;; esac
   fi
   [ -z "$(loopable_state session 2>/dev/null)" ] || return 0
-  local project open procs names="" w g sid item ref branch cmds cands="" MYOWNER LANE held=""
+  local project open procs names="" w g sid item ref branch cmds cands="" MYOWNER LANE held="" heldany=""
   LANE=$(loopable_stop_lane "$TRANSCRIPT") || LANE=""
   # A subagent with no lane: its claude process is every subagent's, so nothing
   # here says which worktree is its own.
@@ -143,6 +160,20 @@ WTS
     held=$(loopable_get "/agent/projects/$project/lanes?state=open" |
       jq -r --arg l "$LANE" '.lanes[]? | select(((.name // "") | ascii_downcase) == ($l | ascii_downcase)) | .items[]?.item_id // empty' 2>/dev/null) || return 0
     [ -n "$held" ] || return 0
+  else
+    # A main session that follows no lane and is the MARSHAL (its claude process
+    # was started with --agent <...>marshal, or its stop says agent_type marshal)
+    # runs the drivers as its subagents: every worktree whose item an open lane
+    # holds is a driver's, not its own. Any other session (a driver run as its own
+    # claude, which opens its own lane before its first start) skips nothing. A
+    # fact about the session, never a name that outlives its lane. A read that
+    # fails excludes nothing, as before. A marshal resumed with no --agent on its
+    # new command line (claude --resume, -c) and no agent_type on its stop is not
+    # recognised: it counts its drivers' worktrees too, the reminder of before.
+    if loopable_is_marshal; then
+      heldany=$(loopable_get "/agent/projects/$project/lanes?state=open" |
+        jq -r '.lanes[]? | .items[]?.item_id // empty' 2>/dev/null) || heldany=""
+    fi
   fi
   # Only a process whose PROGRAM is watch.sh (run directly, or as bash's script):
   # a shell whose command line merely says the word is not a watch.
@@ -175,7 +206,7 @@ WTS
   # ones naming its lane's inbox, never the marshal's.
   if [ "$EVENT" = SubagentStop ]; then
     procs=$(printf '%s\n' "$procs" | grep -iE -e "--inbox-lane[ =]${LANE//./\\.}( |\$)" |
-      grep -vE -e "--role[ =]marshal( |\$)" || true)
+      grep -viE -e "--role[ =]marshal( |\$)" || true)
   fi
   while IFS= read -r w; do
     [ -n "$w" ] || continue
@@ -185,6 +216,9 @@ WTS
     printf '%s\n' "$open" | grep -qxF -- "$sid" || continue
     if [ -n "$LANE" ]; then
       [ -n "$item" ] && printf '%s\n' "$held" | grep -qxiF -- "$item" || continue
+    fi
+    if [ -z "$LANE" ] && [ -n "$item" ] && [ -n "$heldany" ] && printf '%s\n' "$heldany" | grep -qxiF -- "$item"; then
+      continue
     fi
     branch=$(git -C "$w" symbolic-ref --quiet --short HEAD 2>/dev/null) || branch=""
     ref=$(printf '%s' "$branch" | sed -nE 's/.*-([0-9]+)$/\1/p')

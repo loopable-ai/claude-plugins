@@ -216,9 +216,9 @@ def build_rounds(every, since, until):
     Per item, in the order they were sent: a message that sends the implementer back to work
     (an amendment, an assign or an escalate, to the builder or the master builder) starts the
     next round once the item has a report (built, verified or reviewed). Messages with no new
-    build and no new verdict between them (an amendment and its assign, two amendments before
-    a ship) are one round. A message before the item's first report starts nothing: it is the
-    first round's assign or a note to it."""
+    build report and no new verify or review report between them (an amendment and its assign,
+    two amendments before a ship) are one round. A message before the item's first report
+    starts nothing: it is the first round's assign or a note to it."""
     out, state = [], {}
     for at, m in sorted(every, key=lambda x: (x[0], x[1].get("seq") or 0)):
         item, kind = m.get("item_id"), m.get("type")

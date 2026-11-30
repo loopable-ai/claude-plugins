@@ -486,11 +486,15 @@ loopable_branch() {
 # the token can see. Two projects and no config is an ambiguity, and a hook
 # guesses at nothing.
 loopable_project() {
-  local p me
+  local p me n
   p=$(loopable_config project) && [ -n "$p" ] && { printf '%s' "$p"; return; }
   me=$(loopable_get /agent/whoami) || return $?
-  p=$(printf '%s' "$me" | jq -r '.projects | if length == 1 then .[0].id else empty end') || return 1
-  [ -n "$p" ] || return 1
+  # Status 1: the token sees several projects. Status 90: it sees none, or the
+  # body is not a project list (a code curl does not give here), which is not "several".
+  n=$(printf '%s' "$me" | jq -r '.projects | length' 2>/dev/null) || return 90
+  case "$n" in ''|*[!0-9]*|0) return 90 ;; esac
+  [ "$n" = 1 ] || return 1
+  p=$(printf '%s' "$me" | jq -r '.projects[0].id // empty') && [ -n "$p" ] || return 90
   printf '%s' "$p"
 }
 

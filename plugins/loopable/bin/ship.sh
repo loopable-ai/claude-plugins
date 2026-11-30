@@ -104,6 +104,9 @@ PROJECT=$(loopable_project) || {
   PRC=$?
   # A lookup that timed out is not a token that sees many projects.
   [ "$PRC" = 28 ] && die "The backlog timed out after ${LOOPABLE_MAX_TIME}s when asked which project this repository belongs to."
+  # Any other failure of the lookup is a failure, not a token that sees many.
+  [ "$PRC" = 90 ] && die "Cannot tell which project this repository belongs to: no \`project:\` in .loopable.yaml, and the backlog answered with no project this token can see, or with something that is not a project list."
+  [ "$PRC" = 1 ] || die "The project lookup failed (curl exit $PRC) when asking which project this repository belongs to: no \`project:\` in .loopable.yaml, and the backlog did not answer it."
   die "Cannot tell which project this repository belongs to: no \`project:\` in .loopable.yaml,
 and this token can see more than one."
 }
