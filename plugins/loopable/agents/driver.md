@@ -847,20 +847,20 @@ required ones — and nothing in the hand-over list sends it to the person.
   eyes, and which are still `verifying` and on what. You may set `done`
   yourself when you judge the work accepted, and say why in the note.
 
-**Fix** when the verdict is `fail`, the review ends `hold` on a blocking finding,
-a check fails, or the verdict is `not_run` for a reason in the branch (the app
-would not start because of the change):
-
 **One round per head.** Before you write an amendment you have, at that head,
 the verifier's report, the review, and every check finished: `gh pr checks <pr>`
 shows none pending. A red check is a finding of this round, with the failing test
 and the run (`gh run view <id> --log-failed`), in the same amendment as the
 verifier's and the reviewer's — never a round of its own minutes later. What is
 missing you wait for with the watch (`--pr <pr>`, see "The watch"), at most twenty
-minutes after the last of your own reports (the verifier's and the reviewer's);
+minutes after the last of the verifier's and the reviewer's reports;
 then send the round anyway and name in the amendment what was still pending. A
 head every judge passes waits for nothing: the Merge rule above is the only
 wait it has.
+
+**Fix** when the verdict is `fail`, the review ends `hold` on a blocking finding,
+a check fails, or the verdict is `not_run` for a reason in the branch (the app
+would not start because of the change):
 
 1. Append the round's amendment to `<state>/brief.md`: dated, at most ten lines,
    each finding verbatim with its `path:line` and the absolute path of the report

@@ -260,18 +260,24 @@ report; `--close` uploads them and puts their ids in the contract.
   reads it as one, the item goes to `verifying` at the merge, and it comes
   back to `in_review` only when the after-merge check is met.
 - **fail** — any criterion is `not_met`. Something is broken or missing.
-- **not_run** — nothing was verified this run: no environment, no browser, the
-  app would not start. `not_run` is first-class and honest. The merge guard
+- **not_run** — the run could not verify everything it was asked to: no
+  environment, no browser, the app would not start, or every criterion the
+  builder can change is met and what remains is someone else's to give.
+  `not_run` is first-class and honest. The merge guard
   does not refuse it: it lets the merge through with a warning and a
   `guard_allowed` record, and whether a head nobody verified is merged is the
   driver's or the person's call.
 
 **A verdict sends a round only for what the builder can change.** When everything
 the builder can change at this head is met and what is missing is someone else's
-— a person's check after the deploy, a comment the driver posts, an answer —
-that criterion is `not_run` (recorded as `skipped` in the close) with what is
-missing and whose it is, the verdict is not `fail`, and no round is asked for.
-`fail` stays for a criterion the builder can change and did not meet.
+— a person's sign-off, a comment the driver posts, an answer — the verdict is
+`not_run`, with a `reason` naming what is missing and whose it is, and no round
+is asked for. In `verify.json` that criterion is written `status: skipped`
+(never `not_run`, which is a verdict and not a criterion status), its evidence
+naming what is missing and whose it is. A check that can run after the merge is
+not this case: it is `after_merge` under the rule above and the verdict ends in
+`pass`; this rule is only for what cannot. `fail` stays for a criterion the
+builder can change and did not meet.
 
 **A check's state is written as GitHub gives it** (`gh pr checks`): a failed
 check is red, never pending; pending is only what has not finished.

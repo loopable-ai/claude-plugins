@@ -4449,7 +4449,7 @@ echo " one fix round per head (581):"
 check "driver: one round per head, every check finished, a red one a finding of the round" 1 \
   "$(has_all "$AGENTS/driver.md" 'One round per head.' 'the verifier'"'"'s report, the review, and every check finished' 'shows none pending' 'A red check is a finding of this round' 'the failing test and the run')"
 check "driver: waits with the watch at most twenty minutes, names what was pending, a passing head waits for nothing" 1 \
-  "$(has_all "$AGENTS/driver.md" '(`--pr <pr>`' 'at most twenty minutes after the last of your own reports' 'name in the amendment what was still pending' 'A head every judge passes waits for nothing')"
+  "$(has_all "$AGENTS/driver.md" '(`--pr <pr>`' 'at most twenty minutes after the last of the verifier'"'"'s and the reviewer'"'"'s reports' 'name in the amendment what was still pending' 'A head every judge passes waits for nothing')"
 check "driver: the brief is checked against the project's guards before the builder starts, a forbidden criterion is a brief_defect" 1 \
   "$(has_all "$AGENTS/driver.md" 'Check the brief against the project'"'"'s guards before the builder starts' '`git grep` its name and read the test that pins it' 'sent as a `brief_defect` now, before the build starts')"
 check "driver: a fresh session is asked once at a quiet point, never mid-round, with the watch kept and a default" 1 \
@@ -4457,7 +4457,7 @@ check "driver: a fresh session is asked once at a quiet point, never mid-round, 
 check "marshal: a driver it started is replaced on its ask, a person's is not, and it never restarts itself" 1 \
   "$(has_all "$AGENTS/marshal.md" 'Replace a driver that asks for a fresh session' 'only the driver'"'"'s session is replaced' '`lanes` the lane by name' 'A driver a person started by command is the person'"'"'s' 'You never restart yourself')"
 check "verifier: what is missing is someone else's is not_run, never fail, no round" 1 \
-  "$(has_all "$AGENTS/verifier.md" 'A verdict sends a round only for what the builder can change' 'that criterion is `not_run`' 'whose it is, the verdict is not `fail`, and no round is asked for')"
+  "$(has_all "$AGENTS/verifier.md" 'A verdict sends a round only for what the builder can change' 'the verdict is `not_run`' 'whose it is, and no round is asked for')"
 check "verifier: a check's state as GitHub gives it, a failed check is red never pending" 1 \
   "$(has_all "$AGENTS/verifier.md" 'written as GitHub gives it' 'a failed check is red, never pending')"
 
@@ -4481,6 +4481,21 @@ for A in verifier reviewer builder masterbuilder; do
 done
 check "verifier: a screenshot is an absolute path in the evidence directory, never relative, never in the checkout, an unset variable fails the write" 1 \
   "$(has_all "$AGENTS/verifier.md" 'absolute path in the evidence directory' '`--prepare` named' '(under `<wt gitdir>/loopable/`)' 'never to a relative path' 'never into the checkout' 'the write fails when it is not')"
+
+echo " the verdict for what is someone else's (587):"
+check "verifier: not_run covers a run met except for what someone else owes, and the criterion is written status skipped, never not_run" 1 \
+  "$(has_all "$AGENTS/verifier.md" 'every criterion the builder can change is met and what remains is someone else' 'the verdict is `not_run`, with a `reason` naming what is missing and whose it is' 'In `verify.json` that criterion is written `status: skipped`' 'its evidence naming what is missing and whose it is')"
+check "verifier: a check that can run after the merge is after_merge and ends in pass, the someone-else rule is for what cannot" 1 \
+  "$(has_all "$AGENTS/verifier.md" 'A check that can run after the merge is not this case: it is `after_merge`' 'the verdict ends in `pass`' 'this rule is only for what cannot')"
+check "verifier: no after-deploy example under the someone-else rule" 0 \
+  "$(grep -c "a person's check after the deploy" "$AGENTS/verifier.md")"
+check "verifier: the old wording that criterion is not_run is gone, a criterion status is never not_run" 0 \
+  "$(tr '\n' ' ' < "$AGENTS/verifier.md" | tr -s ' ' | grep -c 'that criterion is `not_run`')"
+check "driver: One round per head sits before the Fix lead-in, and the reports are the verifier's and the reviewer's, not the driver's own" 1 \
+  "$(awk '/^\*\*One round per head\.\*\*/ {a = NR} /^\*\*Fix\*\* when the verdict/ {b = NR} END {print (a && b && a < b)}' "$AGENTS/driver.md")"
+check "driver: the last of the verifier's and the reviewer's reports" 1 \
+  "$(has_all "$AGENTS/driver.md" "after the last of the verifier's and the reviewer's reports")"
+check "driver: the old own-reports wording is gone" 0 "$(grep -c "last of your own reports" "$AGENTS/driver.md")"
 
 echo
 CHECKS=$(wc -l < "$TALLY" | tr -d ' ')
