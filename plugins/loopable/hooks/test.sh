@@ -4541,8 +4541,11 @@ check "564 driver: no turn may wait on 'a background notification'" 0 \
   "$(grep -c 'or for a background notification' "$AGENTS/driver.md")"
 check "564 marshal: a report as a task notification is not forwarded once the watch names the file" 1 \
   "$(has_all "$MARSHAL" "arriving in your session as a task notification is not forwarded once the driver's watch names the report file")"
-check "564 marshal: a driver idle ten minutes after the file changed gets an order and a wake" 1 \
-  "$(has_all "$MARSHAL" 'still idle ten minutes after that file changed' 'send it an `order` message' 'a wake with SendMessage')"
+check "564 marshal: a driver's idle report file change gets an order and a wake" 1 \
+  "$(has_all "$MARSHAL" 'an `order` message naming the lane and the item' 'a wake with SendMessage')"
+check "607 marshal: a subagent driver's watch exit reaches the marshal and is passed on at once, no ten-minute wait" 1 \
+  "$(has_all "$MARSHAL" "A background task's exit reaches you, not the driver" 'does not wake the driver' 'is passed on to that driver at once as a wake' 'in the turn it arrives and with no wait')"
+check "607 marshal: the ten-minute wait before waking a driver is gone" 0 "$(grep -c 'still idle ten minutes' "$MARSHAL")"
 
 # --- 565: a driver reads the orders in force before every merge ---
 check "565 driver: the merge list reads the orders before each merge, ahead of 'Save the state first'" 1 \

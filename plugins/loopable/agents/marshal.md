@@ -487,12 +487,20 @@ then: the drivers end with your session, and their teammates' hand-backs land at
 you, not at the driver. Do not relay them and do not hold the build reports: the
 driver reads the builder's `build-report.md` and the branch head. A builder's
 report arriving in your session as a task notification is not forwarded once the
-driver's watch names the report file (`--file <state>/build-report.md`). A driver
-still idle ten minutes after that file changed (its mtime, or the notification
-you got) is checked against the branch head and woken: send it an `order` message
-naming the lane and the item, saying the report file changed, and a wake with
-SendMessage. A driver idle with work pending is checked against the branch head
-and woken with a message.
+driver's watch names the report file (`--file <state>/build-report.md`).
+
+**A background task's exit reaches you, not the driver.** A `watch.sh` a subagent
+driver started ends with the driver idle: its exit 0 (`FILE ... changed`,
+`CHANGE`, `DEADLINE`) arrives in your session as a task notification and does
+not wake the driver (seen in lane api13: both watches exited on time, 15:47 and
+16:25 UTC, and the drivers sat idle until you woke them 13 and 35 minutes later). So a
+notification that belongs to a driver you started, a task of its watch or a
+line of what changed for its lane, is passed on to that driver at once as a
+wake, in the turn it arrives and with no wait: a wake with SendMessage that
+quotes what the notification said, and an `order` message naming the lane and
+the item when the change is a report file or a deadline. A driver idle with work
+pending is checked against the branch head and woken with a message, notification
+or none.
 
 It passes no `--model`: every agent's model is pinned in its frontmatter — the
 driver, the verifier, the reviewer, the surveyor and the master builder on opus,
