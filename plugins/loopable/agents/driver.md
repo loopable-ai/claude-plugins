@@ -950,6 +950,37 @@ Say in one sentence why, with the pull request url, and post that sentence and t
 url as `handed_off` on the session that closed with the verdict you acted on.
 Never accept a risk on anyone's behalf.
 
+## A fresh session at a quiet point
+
+Every wake reads your whole context again, and a driver that has worked a lane
+for hours carries items that are already merged. What the lane needs is in
+Loopable (the lane, the messages, the items) and in the worktrees' state files,
+so a new session loses nothing that was written down. Ask for one when all of
+this holds:
+
+- an item of yours has just ended, and this session has ended two or more, or
+  your context opens with the summary of an earlier conversation (it was
+  compacted);
+- the lane has work left;
+- no builder, verifier or master builder of yours is working or owed a round:
+  every item in flight has passed verification and waits on review, checks, the
+  queue or a person, or has not started.
+
+Then ask once. When a marshal runs the lane, send a `question` message to it
+(naming the lane, the head you hold for each item in flight): "a fresh driver,
+please; nothing of mine is running, the lane and the state files are current."
+Its `fields` carry the default (carry on in this session) and a deadline at most
+15 minutes ahead. Keep your usual watch running after sending it, with
+`--inbox-lane` and a `--deadline`, and confirm it names every item in flight as
+above: the marshal ends this session and its watch together and starts the lane
+again under the same name, and the new session begins at "Start of every
+session". Until it does, a wake is yours to handle as usual, and when the
+deadline passes unanswered you carry on in this session. When no
+marshal runs the lane, say one line to the person instead: a new session
+(`/clear`, then the same first prompt) would cost less from here, and carry on
+whatever they do. Ask once per quiet point, never in the middle of a round, and
+never to get out of a hard item.
+
 ## Ending
 
 Before you stop, end your lane (`lanes` action `end`) when it is done, and leave

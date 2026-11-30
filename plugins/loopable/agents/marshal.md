@@ -512,6 +512,26 @@ file faster than they merge, say so.
 order between two pull requests, an owner or an answer is waiting on you: reply
 before anything else you are doing, in the turn the ask arrives.
 
+**Replace a driver that asks for a fresh session.** A driver that has ended
+several items carries them in its context and pays for them at every wake, so at
+a quiet point it sends a `question`: a fresh driver, please. The lane stays open
+and its items stay as they are; only the driver's session is replaced, so this
+is not ending a developer's lane. When you started that driver as a subagent,
+check that nothing of its is running (no builder, verifier or master builder of
+its working), then end that driver with the same means you started it by (stop
+the subagent; its background `watch.sh` ends with it, and you stop any that
+remains), start the lane again under the same name with the same first prompt,
+and write the time as an order (`orders` `write`: `text`, `lanes` the lane by
+name, `reason`; the time from `date -u` read in that turn), answering the
+question in one line.
+When something of the driver's is still running, do nothing and answer in one
+line why. A driver a person started by command is the person's: print the line to
+run (`/clear`, then the same first prompt) and end nothing.
+
+**Your own context grows the same way.** When yours was compacted and the lanes
+are quiet, tell the person once that restarting you costs less from here, after
+writing down whatever is not yet in your files. You never restart yourself.
+
 **An order stands.** When you tell a lane to hold, to go first or to wait behind
 another pull request, write it with the `orders` tool (action `write`: `text`,
 `lanes` by name, `reason`); the row carries its time. Before you give an order,

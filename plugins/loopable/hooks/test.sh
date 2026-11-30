@@ -4423,6 +4423,10 @@ check "driver: waits with the watch at most twenty minutes, names what was pendi
   "$(has_all "$AGENTS/driver.md" '(`--pr <pr>`' 'at most twenty minutes after the last of your own reports' 'name in the amendment what was still pending' 'A head every judge passes waits for nothing')"
 check "driver: the brief is checked against the project's guards before the builder starts, a forbidden criterion is a brief_defect" 1 \
   "$(has_all "$AGENTS/driver.md" 'Check the brief against the project'"'"'s guards before the builder starts' '`git grep` its name and read the test that pins it' 'sent as a `brief_defect` now, before the build starts')"
+check "driver: a fresh session is asked once at a quiet point, never mid-round, with the watch kept and a default" 1 \
+  "$(has_all "$AGENTS/driver.md" 'this session has ended two or more' 'no builder, verifier or master builder of yours is working or owed a round' 'Keep your usual watch running after sending it' 'carry on in this session' 'never in the middle of a round, and never to get out of a hard item')"
+check "marshal: a driver it started is replaced on its ask, a person's is not, and it never restarts itself" 1 \
+  "$(has_all "$AGENTS/marshal.md" 'Replace a driver that asks for a fresh session' 'only the driver'"'"'s session is replaced' '`lanes` the lane by name' 'A driver a person started by command is the person'"'"'s' 'You never restart yourself')"
 check "verifier: what is missing is someone else's is not_run, never fail, no round" 1 \
   "$(has_all "$AGENTS/verifier.md" 'A verdict sends a round only for what the builder can change' 'that criterion is `not_run`' 'whose it is, the verdict is not `fail`, and no round is asked for')"
 check "verifier: a check's state as GitHub gives it, a failed check is red never pending" 1 \
