@@ -205,7 +205,6 @@ def loopable_signals(project, since, until):
 
 
 REPORTS = ("build_report", "verify_report", "review_report")
-JUDGED = ("verify_report", "review_report")
 STARTS = ("amendment", "assign", "escalate")
 
 
@@ -229,9 +228,9 @@ def build_rounds(every, since, until):
         if kind in REPORTS:
             s["built"] = True
             cur = s["cur"]
-            # a verdict, or a build at a new head, ends the open round; a report relayed late
-            # for the head the round answers does not
-            if cur and (kind in JUDGED or m.get("head_sha") != cur["answers"]):
+            # a report at a new head ends the open round, a build or a verdict alike; one
+            # relayed late for the head the round answers does not
+            if cur and m.get("head_sha") != cur["answers"]:
                 s["fresh"] = True
             continue
         if kind not in STARTS or m.get("to_role") not in ("builder", "masterbuilder") or not s["built"]:

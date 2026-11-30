@@ -101,6 +101,11 @@ MSGS = {
     # item-13: a note sent before the first report starts no round
     m(50, "assign", "builder", item_id="item-13", round=1, text="build thirteen", at="2026-01-01T08:00:00"),
     m(51, "amendment", "builder", item_id="item-13", round=1, text="Driver's note on the guards", at="2026-01-01T08:01:00"),
+    # item-14: the driver amends on the reviewer's hold while the verifier still runs, then
+    # again with the verifier's fail: one fix round, answered by one build at a new head
+    m(60, "assign", "builder", item_id="item-14", round=1, text="build fourteen", at="2026-01-01T08:00:00"),
+    m(62, "amendment", "builder", item_id="item-14", round=1, head_sha="f1", text="Amendment 1: reviewer hold", at="2026-01-01T10:01:00"),
+    m(64, "amendment", "builder", item_id="item-14", round=1, head_sha="f1", text="Amendment 2: verifier fail", at="2026-01-01T10:03:00"),
   ],
   "masterbuilder": [m(5, "escalate", "masterbuilder", round=4, head_sha="ghi", text="three rounds, hand it over", at="2026-01-01T11:00:00"),
                     m(9, "answer", "masterbuilder", text="an answer to a running master builder", at="2026-01-01T11:05:00")],
@@ -116,6 +121,10 @@ MSGS = {
     rep(32, "verify_report", "item-11", 1, "e1", "2026-01-01T09:10:00", fields={"verdict": "pass"}, text="pass"),
     # a build report the driver relayed late, for the head the round answers: still one round
     rep(34, "build_report", "item-11", 1, "e1", "2026-01-01T10:05:00.500", text="relayed late"),
+    rep(61, "build_report", "item-14", 1, "f1", "2026-01-01T09:00:00", text="built fourteen"),
+    rep(63, "review_report", "item-14", 1, "f1", "2026-01-01T10:00:30", text="hold"),
+    rep(65, "verify_report", "item-14", 1, "f1", "2026-01-01T10:02:00", text="late verdict for the answered head", fields={"verdict": "fail"}),
+    rep(66, "build_report", "item-14", 2, "f2", "2026-01-01T10:30:00", text="fix"),
     rep(40, "build_report", "item-12", 1, "t1", "2025-12-31T09:00:00", text="built twelve"),
     rep(41, "review_report", "item-12", 1, "t1", "2025-12-31T09:30:00", text="hold"),
     rep(43, "build_report", "item-12", 2, "t2", "2025-12-31T11:00:00", text="fix round 1"),
@@ -180,7 +189,7 @@ has "$OUT" "g['type']=='verdict' and g['source']=='session' and g['item']=='item
 has "$OUT" "g['type']=='verdict' and g['verdict']=='pass'" && bad "a pass is not a signal" || ok "a pass is not a signal"
 has "$OUT" "g['type']=='verdict' and g['at'].startswith('2025')" && bad "outside the window" || ok "a session outside the window is left out"
 has "$OUT" "g['type']=='verdict' and g['source']=='message' and g['verdict']=='not_run'" && ok "a verify_report not_run, from the thread" || bad "message verdict"
-[ "$(python3 -I -c 'import json,sys;print(sum(1 for l in open(sys.argv[1]) if json.loads(l)["type"]=="verdict"))' "$OUT")" = 2 ] && ok "a verify_report for the head a session already closed is not counted twice" || bad "verdict dedup"
+[ "$(python3 -I -c 'import json,sys;print(sum(1 for l in open(sys.argv[1]) if json.loads(l)["type"]=="verdict"))' "$OUT")" = 3 ] && ok "a verify_report for the head a session already closed is not counted twice (item-7 once, item-14's late fail, the not_run)" || bad "verdict dedup"
 has "$OUT" "g['type']=='round' and g['item']=='item-7' and g['round']==2 and g['labelled']==[1] and g['amendment'].startswith('Amendment 1:')" \
   && ok "an amendment labelled with the round it answers starts the next: Amendment 1 is round 2" || bad "first fix round, labelled with the round it answers"
 has "$OUT" "g['type']=='round' and g['item']=='item-7' and g['round']==3 and g['amendment'].startswith('Amendment 2:')" \
@@ -191,10 +200,14 @@ has "$OUT" "g['type']=='round' and g['item']=='item-11' and g['round']==2 and g[
   && ok "an amendment labelled with the round it starts, and its assign, are one round 2 with the amendment's words" || bad "round, other convention"
 has "$OUT" "g['type']=='round' and g['item']=='item-12' and g['round']==3 and 'today' in g['amendment']" \
   && ok "a round is numbered from the record before the window too" || bad "round numbered from history"
+has "$OUT" "g['type']=='round' and g['item']=='item-14' and g['round']==2 and g['kinds']==['amendment','amendment'] and 'reviewer hold' in g['amendment']" \
+  && ok "a verdict for the head the amendment answers does not end the round: item-14 is one round 2" || bad "late verdict splits a round"
+[ "$(python3 -I -c 'import json,sys;print(sum(1 for l in open(sys.argv[1]) if json.loads(l)["type"]=="round" and json.loads(l)["item"]=="item-14"))' "$OUT")" = 1 ] \
+  && ok "build abc, review abc, amendment abc, verify abc, amendment abc, build def writes one round signal" || bad "item-14 round count"
 has "$OUT" "g['type']=='round' and g['item'] in ('item-9','item-13')" \
   && bad "an old round and a note before the first report are not rounds" || ok "an old round and a note before the first report are not rounds"
-[ "$(python3 -I -c 'import json,sys;print(sum(1 for l in open(sys.argv[1]) if json.loads(l)["type"]=="round"))' "$OUT")" = 5 ] \
-  && ok "five rounds after the first, one per round, a late build report and an assign joining theirs" || bad "round count"
+[ "$(python3 -I -c 'import json,sys;print(sum(1 for l in open(sys.argv[1]) if json.loads(l)["type"]=="round"))' "$OUT")" = 6 ] \
+  && ok "six rounds after the first, one per round, a late report and an assign joining theirs" || bad "round count"
 has "$OUT" "g['type']=='escalation' and g['round']==4 and g['lane']=='lane-a'" && ok "an escalation to the master builder" || bad "escalation"
 [ "$(python3 -I -c 'import json,sys;print(sum(1 for l in open(sys.argv[1]) if json.loads(l)["type"]=="escalation"))' "$OUT")" = 1 ] && ok "an answer to a master builder is not an escalation" || bad "escalation count"
 has "$OUT" "g['type']=='repeat' and g['quote']=='make slow'" && bad "failures before the window are not counted" || ok "failures before the window are not counted"
@@ -213,6 +226,14 @@ for _ in $(seq 50); do [ -s "$T/port2" ] && break; sleep 0.1; done
 LOOPABLE_API_URL="http://127.0.0.1:$(cat "$T/port2")" python3 -I "$RS" --repo "$REPO" --projects "$P" "${WIN[@]}" --out "$T/part.jsonl" 2> "$T/part.err"
 grep -q "what was read is kept" "$T/part.err" && ! grep -q "Loopable unreachable" "$T/part.err" && ok "a failed page is said and not unreachable" || bad "partial message"
 has "$T/part.jsonl" "g['type']=='verdict' and g['source']=='session'" && has "$T/part.jsonl" "g['type']=='round'" && ! has "$T/part.jsonl" "g['type']=='escalation'" && ok "a failed page keeps what was read" || bad "partial keeps"
+# The driver's inbox failing says the rounds may be short, and still lists the other inboxes.
+kill "$SRV" 2>/dev/null; SRV=""
+FAIL_ROLE=driver python3 -I "$T/stub.py" > "$T/port3" &
+SRV=$!
+for _ in $(seq 50); do [ -s "$T/port3" ] && break; sleep 0.1; done
+LOOPABLE_API_URL="http://127.0.0.1:$(cat "$T/port3")" python3 -I "$RS" --repo "$REPO" --projects "$P" "${WIN[@]}" --out "$T/drv.jsonl" 2> "$T/drv.err"
+grep -q "rounds are counted from the reports in the driver's inbox" "$T/drv.err" && ok "a failed driver inbox warns that rounds are counted from its reports" || bad "driver inbox warning"
+has "$T/drv.jsonl" "g['type']=='escalation'" && ok "a failed driver inbox keeps the other inboxes" || bad "driver inbox partial keeps"
 # no token is the same
 LOOPABLE_TOKEN_FILE="$T/none" LOOPABLE_API_URL="http://127.0.0.1:$PORT" python3 -I "$RS" --repo "$REPO" --projects "$P" "${WIN[@]}" --out "$T/notok.jsonl" 2> "$T/notok.err"
 grep -q "no token" "$T/notok.err" && ok "no token: says so" || bad "no token message"
