@@ -4432,6 +4432,10 @@ check "verifier: what is missing is someone else's is not_run, never fail, no ro
 check "verifier: a check's state as GitHub gives it, a failed check is red never pending" 1 \
   "$(has_all "$AGENTS/verifier.md" 'written as GitHub gives it' 'a failed check is red, never pending')"
 
+echo " the round an amendment carries (589):"
+check "driver: an amendment carries the round it starts, never the one it answers, and no new assign follows it" 1 \
+  "$(has_all "$AGENTS/driver.md" '**An `amendment` carries the round it starts, never the round it answers:**' 'the number of rounds directories plus one at the time it is sent' 'the amendment for the first fix round is round 2' 'no new `assign` follows it')"
+
 echo " /loopable:retro (583):"
 RETRO_OUT=$("$HERE/../scripts/test-retro-signals.sh" 2>&1)
 check "retro: scripts/test-retro-signals.sh passes offline ($(printf '%s' "$RETRO_OUT" | tail -1))" 0 \

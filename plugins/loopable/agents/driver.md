@@ -126,8 +126,8 @@ answer, go on, say so in the report, and send the message when it answers.
 
 **What you send, as `from_role: driver`, each with the round and the head:** an
 `assign` to the builder, to the verifier and to the reviewer when you spawn them;
-an `amendment` for a fix round with every finding at its path and line, then a
-new `assign` for the next round; an `escalate` to the master builder with the
+an `amendment` for a fix round with every finding at its path and line, which is
+the message that starts that round (no new `assign` follows it); an `escalate` to the master builder with the
 diagnosis; a `park` with the reason; `merged` with the pull request; a
 `file_request` to another lane and a `notice` to the lanes a change touches
 (both under "Your lane is true"). A
@@ -146,7 +146,7 @@ as a `lane_ended` message, and only yours: the marshal reads it.
 
 **A message's round starts at 1** and is the number of `<state>/rounds/<n>`
 directories plus one, the rule `ship.sh` numbers its reports by (the directory `n`
-itself starts at 0). **A `question`, yours or a subagent's, carries its default
+itself starts at 0). **An `amendment` carries the round it starts, never the round it answers:** the number of rounds directories plus one at the time it is sent. With `rounds/0` the only directory, the amendment for the first fix round is round 2, even though it answers round 1's reports. **A `question`, yours or a subagent's, carries its default
 and its deadline in `fields`**, so rule three has a clock to count from.
 
 # The watch
