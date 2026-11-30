@@ -357,7 +357,11 @@ In order, every time:
    (`git worktree prune` first).
 4. **Report `in_progress`**, with a note naming the branch. After the worktree,
    not before: an item claimed with no branch under it is a lie the console
-   shows everyone.
+   shows everyone. **An unassigned item is then assigned to whoever starts it**,
+   the person the token acts for; an item somebody else has is started and not
+   reassigned, and the warning names who has it. A refused assignment never fails
+   the start: it is printed and recorded on the session with the readiness
+   warnings. Nothing unassigns the item when its session closes.
 5. **Open the session**, with the payload `session-start.sh` posts, and write
    `.git/loopable/` state **into the new worktree** — so the first session that
    starts there *resumes* this one instead of opening a second on the same work.

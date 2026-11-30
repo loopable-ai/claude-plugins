@@ -2089,6 +2089,8 @@ git -C "$SRT" branch -D "story/nobody-has-groomed-this-${TODO%%-*}" >/dev/null 2
 run_start "$TODO" >/dev/null; OUT=$(cat "$STUB/out")
 check "no_feature is printed as a sentence"          1 "$(printf '%s\n' "$OUT" | grep -c 'names no feature')"
 check "and never as the raw code"                    0 "$(printf '%s\n' "$OUT" | grep -c 'no_feature')"
+check "no_feature uses en.json's sentence, no surface" 1 "$(printf '%s\n' "$OUT" | grep -c 'which part of the product it touches')"
+check "  and never calls a feature a surface"        0 "$(printf '%s\n' "$OUT" | grep -ci 'surface')"
 pack_blocked
 # Takes its worktree back out so what follows starts as it did.
 git -C "$SRT" worktree remove --force "$(wt_of "story/nobody-has-groomed-this-${TODO%%-*}")" 2>/dev/null
