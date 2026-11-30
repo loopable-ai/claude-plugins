@@ -83,10 +83,12 @@
 # the item's open question). A held-open read in the API is a follow-up.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
+# The watch waits 10 s for a read unless told otherwise. Set BEFORE lib.sh: its
+# own default (4, for the hooks) is a `:-` too, and whichever runs first wins.
+LOOPABLE_MAX_TIME="${LOOPABLE_MAX_TIME:-10}"
 # shellcheck source=/dev/null
 . "$HERE/../hooks/lib.sh"
 
-LOOPABLE_MAX_TIME="${LOOPABLE_MAX_TIME:-10}"
 MAX="${LOOPABLE_WATCH_MAX:-3600}"
 EVERY="${LOOPABLE_WATCH_EVERY:-30}"
 GH_EVERY="${LOOPABLE_WATCH_GH_EVERY:-60}"

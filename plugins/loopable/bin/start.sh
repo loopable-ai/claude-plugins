@@ -74,9 +74,13 @@ belongs to, so there is no backlog to start from. Add one:
     - <a directory whose PRs must name a work item>
   start: <how a branch is started here>"
 
-PROJECT=$(loopable_project) || die \
-  "Cannot tell which project this repository belongs to: no \`project:\` in .loopable.yaml,
+PROJECT=$(loopable_project) || {
+  PRC=$?
+  # A lookup that timed out is not a token that sees many projects.
+  [ "$PRC" = 28 ] && die "$(unanswered 28 'when asked which project this repository belongs to') Nothing has been created or reported."
+  die "Cannot tell which project this repository belongs to: no \`project:\` in .loopable.yaml,
 and this token can see more than one. Name it in the config."
+}
 
 # ------------------------------------------------------------- 1. the pack --
 #
@@ -538,7 +542,7 @@ fi
 REPO_NAME=$(git -C "$REPO" remote get-url origin 2>/dev/null |
   loopable_repo_name) || REPO_NAME=""
 [ -n "$REPO_NAME" ] || REPO_NAME=$(basename "$REPO")
-SESSION=""; HELD_BY=""; HELD_ON=""; REFUSED=""; RESUMED=""
+SESSION=""; HELD_BY=""; HELD_ON=""; REFUSED=""; RESUMED=""; OPEN_RC=0
 if REPLY=$(loopable_post_reply "/agent/projects/$PROJECT/sessions" \
   "$(jq -nc --arg i "$ITEM_ID" --arg h claude-code --arg r "$REPO_NAME" --arg b "$BRANCH" \
      '{item_id: $i, harness: $h, repo: $r, branch: $b}')"); then
@@ -580,6 +584,8 @@ if REPLY=$(loopable_post_reply "/agent/projects/$PROJECT/sessions" \
   if [ -n "$SESSION" ] && ! [[ $SESSION =~ ^[A-Za-z0-9-]+$ ]]; then
     SESSION=""; RESUMED=""; REFUSED=badid
   fi
+else
+  OPEN_RC=$?
 fi
 if [ -n "$RESUMED" ]; then
   say "A session was already open on this item, on this branch — resumed it ($SESSION)."
@@ -624,6 +630,9 @@ else
     say "The worktree and the progress report stand; a session will open when a Claude Code session starts there."
   elif [ -n "$REFUSED" ]; then
     say "The session could not be opened — the backlog refused it (HTTP $REFUSED). The worktree and the"
+    say "progress report stand; a session will open when a Claude Code session starts there."
+  elif [ "$OPEN_RC" = 28 ]; then
+    say "The session could not be opened — the backlog timed out after ${LOOPABLE_MAX_TIME}s. The worktree and the"
     say "progress report stand; a session will open when a Claude Code session starts there."
   else
     say "The session could not be opened — the backlog did not answer. The worktree and the"

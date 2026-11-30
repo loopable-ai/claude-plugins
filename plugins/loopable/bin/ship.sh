@@ -98,9 +98,13 @@ export LOOPABLE_REPO="$WORKTREE"
 loopable_config_file >/dev/null 2>&1 ||
   die "No .loopable.yaml at $WORKTREE — this repository has not said which Loopable
 project it belongs to, so there is no session to close and no item to name."
-PROJECT=$(loopable_project) || die \
-  "Cannot tell which project this repository belongs to: no \`project:\` in .loopable.yaml,
+PROJECT=$(loopable_project) || {
+  PRC=$?
+  # A lookup that timed out is not a token that sees many projects.
+  [ "$PRC" = 28 ] && die "The backlog timed out after ${LOOPABLE_MAX_TIME}s when asked which project this repository belongs to."
+  die "Cannot tell which project this repository belongs to: no \`project:\` in .loopable.yaml,
 and this token can see more than one."
+}
 # Every request below carries the project in its path, so it has to be an id.
 loopable_id_ok "$PROJECT" || die \
   "The \`project:\` in .loopable.yaml is not a project id, so no request is made with it."

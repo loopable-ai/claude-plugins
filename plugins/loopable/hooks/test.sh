@@ -153,7 +153,8 @@ done
 [ -n "${STUB_CALLS:-}" ] && printf '%s\t%s\t%s\n' "$M" "$U" "$B" >> "$STUB_CALLS"
 # A SLOW BACKLOG (539): STUB_SLOW is how many seconds it takes to answer, and
 # the stub honours --max-time as curl does: past the budget it exits 28.
-if [ -n "${STUB_SLOW:-}" ]; then
+# STUB_SLOW_ONLY narrows it to the URLs matching that regex (558).
+if [ -n "${STUB_SLOW:-}" ] && { [ -z "${STUB_SLOW_ONLY:-}" ] || [[ $U =~ $STUB_SLOW_ONLY ]]; }; then
   if [ -n "$MT" ] && [ "$MT" -lt "$STUB_SLOW" ]; then sleep "$MT"; exit 28; fi
   sleep "$STUB_SLOW"
 fi
@@ -2006,6 +2007,21 @@ check "  and created no session"           0 "$(sent POST '/sessions')"
 # The hooks keep their short budget: lib.sh alone still says 4.
 check "the hooks' budget is still 4 s" 4 "$(env -u LOOPABLE_MAX_TIME bash -c '. "$1"; printf %s "$LOOPABLE_MAX_TIME"' _ "$HERE/lib.sh")"
 
+# A PROJECT LOOKUP THAT TIMED OUT IS NOT A TOKEN THAT SEES MANY PROJECTS (558):
+# with no project: in the config the project comes from whoami, which is slow here.
+printf 'paths:\n  - apps/loopable\n' > "$SRT/.loopable.yaml"
+STUB_SLOW=3 LOOPABLE_MAX_TIME=1 run_start "$READY" >/dev/null; OUT=$(cat "$STUB/out")
+check "a project lookup that timed out — exits non-zero" 1 "$RC"
+check "  says it timed out after 1s"       1 "$(printf '%s\n' "$OUT" | grep -c 'timed out after 1s')"
+check "  and does not say the token sees more than one" 0 "$(printf '%s\n' "$OUT" | grep -c 'more than one')"
+start_config "start: sh $STUB/mkwt.sh <type>/x-<slug>"
+# The session-open timeout says it timed out (558): only the POST of the
+# session is slow, the rest answers at once.
+STUB_SLOW=3 STUB_SLOW_ONLY='/sessions$' LOOPABLE_MAX_TIME=1 run_start "$READY" >/dev/null; OUT=$(cat "$STUB/out")
+check "a session open that timed out — start.sh still succeeds" 0 "$RC"
+check "  says it timed out after 1s"       1 "$(printf '%s\n' "$OUT" | grep -c 'could not be opened.*timed out after 1s')"
+check "  and does not say the backlog did not answer" 0 "$(printf '%s\n' "$OUT" | grep -c 'did not answer')"
+
 mv "$SRT/.loopable.yaml" "$SRT/.loopable.yaml.off"
 run_start "$READY" >/dev/null; OUT=$(cat "$STUB/out")
 check "no .loopable.yaml — refused"    1 "$RC"
@@ -2649,6 +2665,17 @@ STUB_SLOW=3 LOOPABLE_MAX_TIME=1 run_ship --prepare
 check "a backlog slower than the budget — exits non-zero" 1 "$RC"
 check "  says it timed out after 1s"   1 "$(shipped | grep -c 'timed out after 1s')"
 check "  and does not say it did not answer" 0 "$(shipped | grep -c 'did not answer')"
+# ship.sh's OWN default budget is 30 s (558): a read of 6 s, slower than lib.sh's 4,
+# still answers.
+STUB_SLOW=6 run_ship --prepare
+check "a backlog that answers after 6 s — ship.sh succeeds, on its default budget" 0 "$RC"
+# And a project lookup that timed out is said to have timed out (558).
+printf 'paths:\n  - apps/loopable\n' > "$SHP/.loopable.yaml"
+STUB_SLOW=3 LOOPABLE_MAX_TIME=1 run_ship --prepare
+check "a project lookup that timed out — exits non-zero" 1 "$RC"
+check "  says it timed out after 1s"   1 "$(shipped | grep -c 'timed out after 1s')"
+check "  and does not say the token sees more than one" 0 "$(shipped | grep -c 'more than one')"
+printf 'project: p-1\npaths:\n  - apps/loopable\n' > "$SHP/.loopable.yaml"
 
 echo
 echo " --prepare ships on an open session, and opens the next after a close:"
@@ -3650,6 +3677,14 @@ cat > "$W/curl" <<'CURL'
 url="${@: -1}"
 echo "$url" >> "$W/calls"
 [ -e "$W/down" ] && exit 7
+# A SLOW API (558): $W/slow holds the seconds an answer takes, and the stub
+# honours --max-time as curl does: past the budget it exits 28.
+if [ -e "$W/slow" ]; then
+  mt=; while [ $# -gt 0 ]; do [ "$1" = --max-time ] && mt=$2; shift; done
+  slow=$(cat "$W/slow")
+  if [ -n "$mt" ] && [ "$mt" -lt "$slow" ]; then sleep "$mt"; exit 28; fi
+  sleep "$slow"
+fi
 # curl without -f answers with the status after the body when asked with -w;
 # a refusal is the API's own 4xx, a 503 is an outage.
 [ -e "$W/refuse" ] && { printf '{"message":"items are refs"}\n400'; exit 0; }
@@ -3685,7 +3720,7 @@ GH
 chmod +x "$W/curl" "$W/gh"
 export W
 
-w_reset() { rm -f "$W"/*.jsonl "$W"/pr-*.json "$W/down" "$W/refuse" "$W/unavailable" "$W/throttled" "$W/ghdown" "$W/calls"; : > "$W/messages.jsonl"; : > "$W/changes.jsonl"; }
+w_reset() { rm -f "$W"/*.jsonl "$W"/pr-*.json "$W/down" "$W/refuse" "$W/unavailable" "$W/throttled" "$W/ghdown" "$W/slow" "$W/calls"; : > "$W/messages.jsonl"; : > "$W/changes.jsonl"; }
 w_msg() { # w_msg <seq> <to_role> <from_session> <text>
   jq -nc --argjson s "$1" --arg to "$2" --arg fs "$3" --arg t "$4" \
     '{id: ("m" + ($s | tostring)), seq: $s, type: "build_report", from_role: "builder", to_role: $to,
@@ -3737,6 +3772,17 @@ check "its item" 1 "$(has 'item item-418')"
 check "its text" 1 "$(has 'the verifier found one thing')"
 check "a message from before the watch started is not replayed" 0 "$(has 'old news')"
 check "it read the inbox it was given, by session" 1 "$(grep -c 'messages?session=SESS&after=' "$W/calls" | sed 's/^[1-9][0-9]*$/1/')"
+wait
+
+# THE WATCH'S OWN READ BUDGET (558): 10 s, set before lib.sh's 4. An answer that
+# takes 6 s is slower than the hooks' budget and faster than the watch's, so the
+# watch reads it; on 4 s every read would time out and it would end with exit 2.
+w_reset
+printf 6 > "$W/slow"
+later 9 w_msg 1 driver s1 "arrived through a slow read"
+wrun 40 - --inbox-session SESS --role driver
+check "a read of 6 s is read by the watch, exit 0" 0 "$WRC"
+check "and the message came through it" 1 "$(has 'arrived through a slow read')"
 wait
 
 # Another role's message, and the agent's own session's, do not wake it.
