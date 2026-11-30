@@ -463,7 +463,11 @@ sometimes not:
    verification is in the newest comment, and `Loopable: <ref>` — no banner and
    no checklist, since a body outlives the round that wrote it — and posts the
    same comment on it. Only a `pass` runs `gh pr ready`: on `fail` or `not_run`
-   the pull request stays a draft, and the comment's banner says why.
+   the pull request stays a draft, and the comment's banner says why. A `pass`
+   whose head conflicts with main as it stands (a local fetch and a merge that
+   writes no ref and touches no tree) stays a draft too, and the output says to bring main into the
+   branch and ship again; a head merely behind main is marked ready, and a check
+   that cannot run leaves the draft with the command to mark it by hand.
    `--trailer '<line>'` appends a harness's own session link to the body and the comment;
    a script cannot know one. **Before the close, and that order is deliberate**:
    the close takes the url and a closed session is never updated again, so this
@@ -581,7 +585,7 @@ merges only on a `pass` at the head going in. When `start.sh` or
 `ship.sh` **breaks** — fails at its own job rather than refusing the item — the
 driver stands in: it does the steps the script did not, in its order and with its
 refusals — for `--close`, every one: the attachments, a new draft when there is
-none, the comment, and `gh pr ready` on a `pass` only, an OPEN
+none, the comment, and `gh pr ready` on a `pass` whose head merges into main only, an OPEN
 pull request only, and the whole contract with `pr_url`, since a closed
 session takes nothing afterwards — files the bug, and records what it did as a
 `stood_in` naming that bug. The merge guard is a gate, not machinery: nobody stands in for it.

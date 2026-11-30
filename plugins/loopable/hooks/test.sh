@@ -2559,6 +2559,8 @@ printf 'one\n' > "$SHP/apps/loopable/index.mjs"
 git -C "$SHP" add -A
 git -C "$SHP" commit -qm "the first commit"
 git -C "$SHP" remote add origin "$SHP_ORIGIN"
+# Main is on the remote too: --close asks whether the head merges into it (600).
+git -C "$SHP" push -q origin main
 git -C "$SHP" checkout -q -b feat/loopable-ship-99
 git -C "$SHP" push -q -u origin feat/loopable-ship-99
 SHIP_HEAD=$(git -C "$SHP" rev-parse HEAD)
@@ -3093,6 +3095,73 @@ run_ship --close
 check "the builder's draft, not_run — commented on, never readied" "1 0" \
   "$(gh_ran_on comment "$EXISTING") $(gh_ran ready)"
 check "  the comment carries the not-verified banner" 1 "$(grep -c '^> \*\*Not verified\.\*\* The verifier says `not_run`' "$STUB_PR_COMMENT")"
+: > "$STUB_PR_URL"
+
+echo
+echo " a pass is marked ready only when its head merges into main as it stands (600):"
+# THE RULE IS "CONFLICTS WITH MAIN", NOT "BEHIND MAIN": lanes merge all day and a
+# head is behind most of the time. The check is local, so the remote's main is
+# moved here from a second clone, and put back after each case.
+MAIN_ORIG=$(git -C "$SHP_ORIGIN" rev-parse main)
+OTHER="$STUB/ship-other"
+git clone -q "$SHP_ORIGIN" "$OTHER" 2>/dev/null
+git -C "$OTHER" config user.name t; git -C "$OTHER" config user.email t@t
+git -C "$OTHER" config commit.gpgsign false
+printf '%s\n' "$EXISTING" > "$STUB_PR_URL"
+
+# Behind main, merging cleanly: ready, as before.
+printf 'elsewhere\n' > "$OTHER/elsewhere.txt"
+git -C "$OTHER" add elsewhere.txt && git -C "$OTHER" commit -qm "main moves on" && git -C "$OTHER" push -q origin main
+report pass met met
+run_ship --close
+check "behind main but clean — exits 0"           0 "$RC"
+check "  it is marked ready"                      1 "$(gh_ran_on ready "$EXISTING")"
+check "  and the session closed as a pass"        pass "$(closed_payload | jq -r '.verdict')"
+git -C "$SHP_ORIGIN" update-ref refs/heads/main "$MAIN_ORIG"
+
+# Conflicting with main: stays a draft, says why and what next.
+git -C "$OTHER" fetch -q origin && git -C "$OTHER" reset -q --hard origin/main
+printf 'one\nmain-side three\n' > "$OTHER/apps/loopable/index.mjs"
+git -C "$OTHER" commit -qam "main edits the same lines" && git -C "$OTHER" push -q origin main
+report pass met met
+run_ship --close
+check "a conflicting head, a pass — exits non-zero" 1 "$RC"
+check "  gh pr ready is NOT run"                  0 "$(gh_ran ready)"
+check "  it is still commented on"                1 "$(gh_ran_on comment "$EXISTING")"
+check "  the output says it conflicts with main" 1 "$(shipped | grep -c 'stays a draft: its head conflicts with main')"
+check "  and names the next step"                 1 "$(shipped | grep -c 'Bring main into the branch')"
+check "  the session closes with its pass"        pass "$(closed_payload | jq -r '.verdict')"
+check "  and the close carries the pull request" "$EXISTING" "$(closed_payload | jq -r '.pr_url')"
+# A fail or a not_run says today's message, conflict or not.
+report fail met not_met 'the button does nothing on a narrow viewport'
+run_ship --close
+check "a fail on a conflicting head — today's message" 1 "$(shipped | grep -c "Did not mark $EXISTING ready for review: the verdict is fail")"
+check "  and no conflict talk"                     0 "$(shipped | grep -c 'conflicts with main')"
+check "  nor a ready"                              0 "$(gh_ran ready)"
+report not_run met met 'no browser here'
+run_ship --close
+check "a not_run on a conflicting head — today's message" 1 "$(shipped | grep -c "Did not mark $EXISTING ready for review: the verdict is not_run")"
+git -C "$SHP_ORIGIN" update-ref refs/heads/main "$MAIN_ORIG"
+
+# The check itself cannot run: a draft, said on stderr, the hand command, the close stands.
+git -C "$SHP" remote set-url origin "$STUB/no-such-remote.git"
+report pass met met
+run_ship --close
+git -C "$SHP" remote set-url origin "$SHP_ORIGIN"
+check "a fetch that fails, a pass — exits non-zero" 1 "$RC"
+check "  gh pr ready is NOT run"                  0 "$(gh_ran ready)"
+check "  it says the check could not run"         1 "$(shipped | grep -c 'could not be checked')"
+check "  and prints the command that marks it"    1 "$(shipped | grep -c "Mark it by hand once you have looked:  gh pr ready $EXISTING")"
+check "  the session still closes with its pass"  pass "$(closed_payload | jq -r '.verdict')"
+# NO `timeout` ON THE PATH (stock macOS): a clean pass is still marked ready.
+NOTO="$STUB/no-timeout-bin"; mkdir -p "$NOTO"
+for d in /usr/bin /bin; do
+  for f in "$d"/*; do [ -e "$NOTO/${f##*/}" ] || [ "${f##*/}" = timeout ] || ln -s "$f" "$NOTO/${f##*/}" 2>/dev/null; done
+done
+report pass met met
+PATH="$STUB:$NOTO" run_ship --close
+check "no timeout command, a clean pass — exits 0" 0 "$RC"
+check "  it is marked ready"                       1 "$(gh_ran_on ready "$EXISTING")"
 : > "$STUB_PR_URL"
 
 echo

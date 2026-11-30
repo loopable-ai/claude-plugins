@@ -631,8 +631,8 @@ printed and the record first — `git worktree list`, `<state>/session`,
      `gh pr create --draft --body-file <state>/pr-body.md` first. Then, on it
      (the draft the builder opened on its first push, or that one),
      `gh pr comment <url> --body-file <state>/pr-comment.md`, and
-     `gh pr ready <url>` ONLY on a `pass` — a `fail` or `not_run` leaves it a
-     draft. Never an edit of its title or body.
+     `gh pr ready <url>` ONLY on a `pass` whose head merges into main as it
+     stands — a `fail`, a `not_run` or a conflict leaves it a draft. Never an edit of its title or body.
   5. `close_session` with the contract: `state` `complete`, the brief revision,
      the HEAD sha, the verdict and reason exactly as `verify.json` has them,
      every criterion with `implemented_at` and its status (`not_met` written as
@@ -736,9 +736,11 @@ When the implementer reports its branch pushed at a sha:
 3. When both have reported, `cd <wt> && "<plugin>/bin/ship.sh" --close`. It
    finishes the pull request — on the draft the builder opened at its first
    push, or a new draft naming the item when there is none, a comment with the
-   verification and the review, and `gh pr ready` on a `pass` only — closes the
+   verification and the review, and `gh pr ready` on a `pass` whose head merges into main only (a conflict leaves
+   the draft and says to bring main in and ship again) — closes the
    session with the contract and moves the item to `in_review`. Exit 1 on
-   `fail` or `not_run` is the contract telling the truth, not an error, and
+   `fail` or `not_run`, or on a `pass` whose head conflicts with main or whose
+   check could not run, is the contract telling the truth, not an error, and
    the pull request stays a draft.
 4. Copy the run into `<state>/rounds/<n>/` — `n` is the fix rounds so far, `0`
    for the first ship — `verify.json`, `verify.md` and `review.md`, with the HEAD

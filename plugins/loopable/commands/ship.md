@@ -45,7 +45,8 @@ included:
 4. the pull request — only an OPEN one for this branch counts
    (`gh pr list --head <branch> --state open`); with none, `gh pr create
    --draft` with that body first. On it, `gh pr comment` with that comment, and
-   `gh pr ready` only on a `pass` — a `fail` or `not_run` leaves it a draft.
+   `gh pr ready` only on a `pass` whose head merges into main as it stands — a
+   `fail`, a `not_run` or a conflict leaves it a draft.
    Never an edit of its title or body. A merged or closed one is never this
    close's link;
 5. `close_session` with the whole contract — brief revision, HEAD sha, the
@@ -97,8 +98,8 @@ draft a builder opens on its first push — it posts the verification and the
 review on it as one comment, and never edits its title or body. When it has
 none, it opens one as a draft, whose body is the ask, a line pointing at the
 newest comment and `Loopable: <ref>`, and posts the same comment on it. Only a
-`pass` runs `gh pr ready`; on `fail` or `not_run` the pull request stays a
-draft. Then it closes the session with the contract — brief revision,
+`pass` whose head merges into main as it stands runs `gh pr ready`; on `fail`,
+`not_run` or a conflict with main the pull request stays a draft. Then it closes the session with the contract — brief revision,
 HEAD sha, verdict and reason, every criterion with where it landed and whether
 it is met, the screenshot ids, the cost, and that pull request's url. The pull
 request comes first because a closed session is never updated again, so the

@@ -22,7 +22,9 @@
 #            attachments on the session, finishes the pull request — on the
 #            draft the builder opened, or on one it opens as a draft naming
 #            the item when there is none: one comment with the verification
-#            and the review, and `gh pr ready` on a pass only — closes the
+#            and the review, and `gh pr ready` on a pass whose head merges
+#            into main as it stands (a conflict, or a check that cannot run,
+#            leaves the draft and says so) — closes the
 #            session with the contract AND that url, and says what moved.
 #
 # A COMMAND IS NOT A HOOK. Every failure here prints a sentence and exits
@@ -668,8 +670,58 @@ Post it by hand:  gh pr comment $PR_URL --body-file $COMMENT"
     # "not this head", and a `fail` or a `not_run` is the verifier saying the
     # same thing — so on either the draft stays a draft, and the comment's
     # banner says why. `gh pr ready` used to run on every verdict.
+    #
+    # AND A PASS IS READY ONLY WHEN ITS HEAD MERGES INTO MAIN AS IT STANDS (600).
+    # Items that run one after another each touch the same file; when the first
+    # merges, the second no longer merges cleanly, and a ready mark on it reads
+    # as "review me" while GitHub shows a conflict. The rule is "conflicts with
+    # main", not "is behind main": a head is behind main most of the time and
+    # still merges. The check is local — fetch main, then a merge that writes
+    # no ref and touches no tree — because GitHub's mergeable field reads
+    # UNKNOWN for seconds after a push. A check that cannot run leaves a draft
+    # and says so; the close and its verdict are never touched by it.
+    MAIN_STATE=""
+    if [ "$VERDICT" = pass ]; then
+      MAIN_BRANCH=$(git -C "$WORKTREE" symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)
+      MAIN_BRANCH=${MAIN_BRANCH#origin/}
+      MAIN_BRANCH=${MAIN_BRANCH:-main}
+      # `timeout` is GNU coreutils: stock macOS has none, so it bounds the
+      # fetch only where it exists and the fetch runs unbounded elsewhere.
+      FETCH_BOUND=""
+      command -v timeout >/dev/null 2>&1 && FETCH_BOUND="timeout 60"
+      if $FETCH_BOUND git -C "$WORKTREE" fetch --quiet origin "$MAIN_BRANCH" > "$STATE/main-out" 2>&1; then
+        MAIN_SHA=$(git -C "$WORKTREE" rev-parse --verify --quiet FETCH_HEAD 2>/dev/null)
+        git -C "$WORKTREE" merge-tree --write-tree --quiet "$MAIN_SHA" "$HEAD_SHA" > "$STATE/main-out" 2>&1
+        case $? in
+          0) MAIN_STATE=clean ;;
+          1) MAIN_STATE=conflict ;;
+          *) MAIN_STATE=unknown ;;
+        esac
+      else
+        MAIN_STATE=unknown
+      fi
+    fi
     if [ "$VERDICT" != pass ]; then
       say "Did not mark $PR_URL ready for review: the verdict is $VERDICT, and only a pass does"
+    elif [ "$MAIN_STATE" = conflict ]; then
+      NOT_READY="$PR_URL stays a draft: its head conflicts with $MAIN_BRANCH as it stands.
+
+Bring $MAIN_BRANCH into the branch, resolve it, push, and ship again.
+Then it can be marked:  gh pr ready $PR_URL"
+      say "$NOT_READY" >&2
+      PR_UNFINISHED="${PR_UNFINISHED:+$PR_UNFINISHED
+
+}$NOT_READY"
+    elif [ "$MAIN_STATE" = unknown ]; then
+      NOT_READY="$PR_URL stays a draft: whether its head conflicts with $MAIN_BRANCH could not be checked:
+
+$(cat "$STATE/main-out")
+
+Mark it by hand once you have looked:  gh pr ready $PR_URL"
+      say "$NOT_READY" >&2
+      PR_UNFINISHED="${PR_UNFINISHED:+$PR_UNFINISHED
+
+}$NOT_READY"
     elif gh pr ready "$PR_URL" > "$STATE/pr-out" 2>&1; then
       say "Marked $PR_URL ready for review"
     else
