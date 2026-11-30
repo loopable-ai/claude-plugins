@@ -127,6 +127,11 @@ and logs go under `<scratchpad>/<agent name>/` (e.g. `builder-361/`), never at
 the scratchpad root, and a restore reads only from that folder. The agent name
 is the one the driver spawned you as — yours, not the builder's you took over.
 
+**A process you start runs under `timeout <seconds>` or is stopped by its own
+pid.** Never kill by a name pattern (`pkill -f`, `killall`): several lanes share
+this machine and a pattern stops theirs too. A process still running when you
+report is named in the report with its pid or port.
+
 **The brief file is current; messages are late.** The driver appends every change
 to your work to the brief file under `## Amendments` before it messages you.
 Re-read it before you push and before you report: an amendment newer than the one

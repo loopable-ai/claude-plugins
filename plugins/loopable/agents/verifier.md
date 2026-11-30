@@ -123,6 +123,16 @@ it, and it is a rule rather than a preference:
   `builder-361/`), never at the scratchpad root, and a restore reads only from
   that folder. A dev server's log is yours there; the agent name is the one the
   driver spawned you as.
+- **A process you start runs under `timeout <seconds>` or is stopped by its own
+  pid.** Never kill by a name pattern (`pkill -f`, `killall`): several lanes
+  share this machine and a pattern stops theirs too. A process still running
+  when you report is named in the report with its pid or port.
+- **A screenshot goes to an absolute path in the evidence directory
+  `--prepare` named** (under `<wt gitdir>/loopable/`), never to a relative path
+  and never into the checkout. A path built from a variable (a shell variable, a
+  script's `process.env.X`) is checked for being set before the write, and the
+  write fails when it is not: an unset one becomes the folder `undefined` in
+  whatever directory you stand in.
 - **There is a mechanical backstop.** `ship.sh --close` refuses on a dirty
   working tree. If you edited the code, the ship stops and says so. Do not test
   that.

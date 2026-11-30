@@ -98,6 +98,10 @@ repository documents. The rule that goes with it:
   `builder-361/`), never at the scratchpad root, and a restore reads only from
   that folder. A test run's log is yours there; the agent name is the one the
   driver spawned you as.
+- **A process you start runs under `timeout <seconds>` or is stopped by its own
+  pid.** Never kill by a name pattern (`pkill -f`, `killall`): several lanes
+  share this machine and a pattern stops theirs too. A process still running
+  when you report is named in the report with its pid or port.
 - **The mechanical backstop:** `ship.sh --close` refuses on a dirty working
   tree. An edit of yours stops the ship. Running the test suite is fine;
   anything it leaves behind is not.

@@ -4445,6 +4445,14 @@ check "retro: the skill is named, runs the script, reads Loopable first and chan
   "$(has_all "$HERE/../skills/retro/SKILL.md" 'name: retro' 'scripts/retro-signals.py' '--hours <hours>' '48 when none' 'come from Loopable' 'You change no file and no item' 'Exit 2 means no session and no message')"
 check "retro: the README names the skill" 1 "$(has_all "$HERE/../README.md" '/loopable:retro [hours]' 'It changes no file and no item')"
 
+echo " no kill by a name pattern, and where a screenshot goes (594):"
+for A in verifier reviewer builder masterbuilder; do
+  check "$A: a started process runs under timeout or is stopped by its pid, never killed by a name pattern, a survivor is named in the report" 1 \
+    "$(has_all "$AGENTS/$A.md" 'A process you start runs under `timeout <seconds>` or is stopped by its own' 'Never kill by a name pattern (`pkill -f`, `killall`)' 'named in the report with its pid or port')"
+done
+check "verifier: a screenshot is an absolute path in the evidence directory, never relative, never in the checkout, an unset variable fails the write" 1 \
+  "$(has_all "$AGENTS/verifier.md" 'absolute path in the evidence directory' '`--prepare` named' '(under `<wt gitdir>/loopable/`)' 'never to a relative path' 'never into the checkout' 'the write fails when it is not')"
+
 echo
 CHECKS=$(wc -l < "$TALLY" | tr -d ' ')
 FAILS=$(grep -c '^FAIL$' "$TALLY")
