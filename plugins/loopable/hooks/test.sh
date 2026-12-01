@@ -4788,6 +4788,8 @@ check "driver: a fresh session is asked once at a quiet point, never mid-round, 
   "$(has_all "$AGENTS/driver.md" 'this session has ended two or more' 'no builder, verifier or master builder of yours is working or owed a round' 'Keep your usual watch running after sending it' 'carry on in this session' 'never in the middle of a round, and never to get out of a hard item')"
 check "marshal: a driver it started is replaced on its ask, a person's is not, and it never restarts itself" 1 \
   "$(has_all "$AGENTS/marshal.md" 'Replace a driver that asks for a fresh session' 'only the driver'"'"'s session is replaced' '`lanes` the lane by name' 'A driver a person started by command is the person'"'"'s' 'You never restart yourself')"
+check "marshal: answers and orders only for a lane it wrote, reads the thread first, tells its person about another's lane (535)" 1 \
+  "$(has_all "$AGENTS/marshal.md" '**Answer and order only for a lane you wrote.**' '`question` or `escalate`, and give an `order`, only for a lane you wrote: one you created in this session' 'when no other marshal of that person is on the project' 'write none that contradicts or repeats one' 'read the item'"'"'s thread' 'send nothing when an answer is already there' 'read the orders in force' 'you do not answer and do not order' 'tell your person, in your reply, which lane it is and whose it is')"
 check "verifier: what is missing is someone else's is not_run, never fail, no round" 1 \
   "$(has_all "$AGENTS/verifier.md" 'A verdict sends a round only for what the builder can change' 'the verdict is `not_run`' 'whose it is, and no round is asked for')"
 check "verifier: a check's state as GitHub gives it, a failed check is red never pending" 1 \

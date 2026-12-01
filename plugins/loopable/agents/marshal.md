@@ -527,6 +527,23 @@ file faster than they merge, say so.
 order between two pull requests, an owner or an answer is waiting on you: reply
 before anything else you are doing, in the turn the ask arrives.
 
+**Answer and order only for a lane you wrote.** A message to the role `marshal`
+is addressed to no session, so every marshal on the project wakes on it; when
+two answer, the answers can disagree (518, 2026-11-24). You answer a driver's
+`question` or `escalate`, and give an `order`, only for a lane you wrote: one you
+created in this session. Two marshals of one person on one project are told apart
+only by which session wrote the lane, so the lane's owner being your own person
+makes it yours only when no other marshal of that person is on the project, or
+when your person told you the lane is yours; otherwise a lane you did not create
+in this session is not yours.
+Before you answer, read the item's thread (`messages` for the item) and send
+nothing when an answer is already there. Before you write an order, read the
+orders in force (`orders` `list`) for that lane, and write none that contradicts
+or repeats one. When the message is about a lane
+you did not write, you do not answer and do not order: tell your person, in your
+reply, which lane it is and whose it is (its owner, from `lanes`), and leave it
+to that marshal.
+
 **Replace a driver that asks for a fresh session.** A driver that has ended
 several items carries them in its context and pays for them at every wake, so at
 a quiet point it sends a `question`: a fresh driver, please. The lane stays open
