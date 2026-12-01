@@ -46,7 +46,10 @@ included:
    (`gh pr list --head <branch> --state open`); with none, `gh pr create
    --draft` with that body first. On it, `gh pr comment` with that comment, and
    `gh pr ready` only on a `pass` whose head merges into main as it stands — a
-   `fail`, a `not_run` or a conflict leaves it a draft.
+   `fail`, a `not_run` or a conflict leaves it a draft; so does a conflict
+   check that could not run (the fetch or the merge test failed): the run says so
+   on stderr, prints the `gh pr ready <url>` command to run by hand once you
+   have looked, and the close still stands with its verdict.
    Never an edit of its title or body. A merged or closed one is never this
    close's link;
 5. `close_session` with the whole contract — brief revision, HEAD sha, the

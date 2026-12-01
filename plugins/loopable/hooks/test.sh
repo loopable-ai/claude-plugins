@@ -3187,9 +3187,14 @@ check "  and prints the command that marks it"    1 "$(shipped | grep -c "Mark i
 check "  the session still closes with its pass"  pass "$(closed_payload | jq -r '.verdict')"
 # NO `timeout` ON THE PATH (stock macOS): a clean pass is still marked ready.
 NOTO="$STUB/no-timeout-bin"; mkdir -p "$NOTO"
-for d in /usr/bin /bin; do
-  for f in "$d"/*; do [ -e "$NOTO/${f##*/}" ] || [ "${f##*/}" = timeout ] || ln -s "$f" "$NOTO/${f##*/}" 2>/dev/null; done
+# Built from every folder of the PATH this suite runs under (jq may live in
+# /opt/homebrew/bin), minus the stub's own and minus timeout.
+IFS=: read -r -a NOTO_DIRS <<<"$PATH"
+for d in "${NOTO_DIRS[@]}"; do
+  [ -d "$d" ] && [ "$d" != "$STUB" ] && [ "$d" != "$NOTO" ] || continue
+  for f in "$d"/*; do [ -x "$f" ] && [ ! -d "$f" ] || continue; [ -e "$NOTO/${f##*/}" ] || [ "${f##*/}" = timeout ] || ln -s "$f" "$NOTO/${f##*/}" 2>/dev/null; done
 done
+check "  the no-timeout PATH has jq and no timeout" "jq" "$(PATH="$NOTO" command -v jq | sed 's|.*/||'; PATH="$NOTO" command -v timeout)"
 report pass met met
 PATH="$STUB:$NOTO" run_ship --close
 check "no timeout command, a clean pass — exits 0" 0 "$RC"
@@ -4704,6 +4709,36 @@ check "598 stop: a driver run as its own claude, its own lane holding its item, 
   "$(remind_n "$OUT") $(printf '%s' "$OUT" | grep -c 'fix/an-item-424242') $(printf '%s' "$OUT" | grep -c 'fix/another-item-535353')"
 OUT=$(OWN_FILES="$D563/owner $D2/owner" stop_marshal '{}')
 check "598 stop: the marshal's own session, no lane: a worktree an open lane holds is not counted, one no lane holds is" "1 0 1" \
+  "$(remind_n "$OUT") $(printf '%s' "$OUT" | grep -c 'fix/an-item-424242') $(printf '%s' "$OUT" | grep -c 'fix/another-item-535353')"
+# 608: --agent counts as an argument, not as text anywhere on the command line: a
+# prompt holding it is no marshal; and a resumed marshal (no --agent) is told by
+# the agent-setting record of its transcript.
+mkdir -p "$STUB/bin2"; printf '#!/usr/bin/env bash\nshift 2\n"$@"\n' > "$STUB/bin2/claude"; chmod +x "$STUB/bin2/claude"
+stop_prompt() { local j=$1; printf '%s' "$j" | CLAUDE_PROJECT_DIR="$SESS" "$STUB/bin2/claude" --append-system-prompt "run with --agent loopable:marshal please" "$STUB/bin/session" "$HERE/stop.sh" 2>&1; }
+OUT=$(OWN_FILES="$D563/owner $D2/owner" stop_prompt '{}')
+check "608 stop: a prompt holding --agent loopable:marshal is no marshal: both worktrees count" "1 1 1" \
+  "$(remind_n "$OUT") $(printf '%s' "$OUT" | grep -c 'fix/an-item-424242') $(printf '%s' "$OUT" | grep -c 'fix/another-item-535353')"
+TRM608="$STUB/tr608-marshal.jsonl"; TRD608="$STUB/tr608-driver.jsonl"
+printf '%s\n' '{"type":"agent-setting","agentSetting":"loopable:marshal","sessionId":"x"}' '{"type":"user","message":{"content":"hello"}}' > "$TRM608"
+printf '%s\n' '{"type":"agent-setting","agentSetting":"loopable:driver","sessionId":"x"}' '{"type":"user","message":{"content":"hello"}}' > "$TRD608"
+OUT=$(OWN_FILES="$D563/owner $D2/owner" stop_own "$(jq -nc --arg t "$TRM608" '{transcript_path: $t}')")
+check "608 stop: a marshal resumed with no --agent, its transcript recording loopable:marshal, is recognised" "1 0 1" \
+  "$(remind_n "$OUT") $(printf '%s' "$OUT" | grep -c 'fix/an-item-424242') $(printf '%s' "$OUT" | grep -c 'fix/another-item-535353')"
+OUT=$(OWN_FILES="$D563/owner $D2/owner" stop_own "$(jq -nc --arg t "$TRD608" '{transcript_path: $t}')")
+check "608 stop: a transcript recording loopable:driver is no marshal" "1 1 1" \
+  "$(remind_n "$OUT") $(printf '%s' "$OUT" | grep -c 'fix/an-item-424242') $(printf '%s' "$OUT" | grep -c 'fix/another-item-535353')"
+# 608 round 2: the ps path (macOS, no /proc) read through node or bash, and the live
+# --agent before the transcript's record.
+stop_fb() { local j=$1; shift; printf '%s' "$j" | LOOPABLE_NO_PROC=1 CLAUDE_PROJECT_DIR="$SESS" "$@" "$STUB/bin/session" "$HERE/stop.sh" 2>&1; }
+mkdir -p "$STUB/nodebin"; printf '#!/usr/bin/env bash\nexec "$@"\n' > "$STUB/nodebin/node"; chmod +x "$STUB/nodebin/node"
+OUT=$(OWN_FILES="$D563/owner $D2/owner" stop_fb '{}' "$STUB/nodebin/node" "$STUB/bin/claude" --agent loopable:marshal)
+check "608 stop: ps path, a claude launched through node with --agent loopable:marshal is the marshal" "1 0 1" \
+  "$(remind_n "$OUT") $(printf '%s' "$OUT" | grep -c 'fix/an-item-424242') $(printf '%s' "$OUT" | grep -c 'fix/another-item-535353')"
+OUT=$(OWN_FILES="$D563/owner $D2/owner" stop_fb '{}' "$STUB/bin2/claude" --append-system-prompt "run with --agent loopable:marshal please")
+check "608 stop: ps path, a prompt holding --agent loopable:marshal is no marshal" "1 1 1" \
+  "$(remind_n "$OUT") $(printf '%s' "$OUT" | grep -c 'fix/an-item-424242') $(printf '%s' "$OUT" | grep -c 'fix/another-item-535353')"
+OUT=$(OWN_FILES="$D563/owner $D2/owner" stop_fb "$(jq -nc --arg t "$TRM608" '{transcript_path: $t}')" "$STUB/bin/claude" --agent loopable:driver)
+check "608 stop: a transcript recording the marshal does not beat a live --agent loopable:driver" "1 1 1" \
   "$(remind_n "$OUT") $(printf '%s' "$OUT" | grep -c 'fix/an-item-424242') $(printf '%s' "$OUT" | grep -c 'fix/another-item-535353')"
 printf '{"lanes":[]}' > "$STUB_LANES"
 OUT=$(OWN_FILES="$D563/owner $D2/owner" stop_marshal '{}')

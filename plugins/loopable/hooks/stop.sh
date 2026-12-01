@@ -99,22 +99,70 @@ loopable_stop_lane() { # loopable_stop_lane <transcript> -> the lane its first p
   [[ $l =~ ^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$ ]] || return 1
   printf '%s' "$l"
 }
-# Is this session the marshal's? Its claude process (the nearest ancestor that is
-# claude) carries --agent <name>marshal, or the stop itself names the agent.
+# Does an agent name read as the marshal's?
+loopable_marshal_name() { case "$1" in marshal|*:marshal|*-marshal) return 0 ;; *) return 1 ;; esac; }
+# The agent a transcript records: its first agent-setting record, written near
+# the top of a session's file and again on a resume (`claude --resume`, `-c`),
+# which carries no --agent on its new command line.
+loopable_transcript_agent() { # loopable_transcript_agent <transcript> -> the agent it records
+  local t=$1
+  [ -n "$t" ] && [ -r "$t" ] || return 1
+  head -n 100 "$t" 2>/dev/null | jq -rR 'fromjson? | select(.type == "agent-setting") | .agentSetting // empty' 2>/dev/null | head -n 1
+}
+# The value an agent's command line gives --agent: argument by argument, never the
+# text anywhere in it (a prompt holding "--agent loopable:marshal" is one argument).
+# On Linux the arguments are read from /proc exactly; elsewhere from ps, whose
+# flattened line is read to the first word that is no option or option value.
+loopable_agent_arg() { # loopable_agent_arg <pid> <args from ps> -> the value of --agent
+  local q=$1 args=$2 prev="" w
+  if [ -z "${LOOPABLE_NO_PROC:-}" ] && [ -r "/proc/$q/cmdline" ]; then
+    while IFS= read -r -d '' w; do
+      case "$prev" in --agent) printf '%s' "$w"; return 0 ;; esac
+      case "$w" in --agent=*) printf '%s' "${w#--agent=}"; return 0 ;; esac
+      prev=$w
+    done < "/proc/$q/cmdline"
+    return 1
+  fi
+  # (LOOPABLE_NO_PROC=1 forces this path, for the suite.) The words are not globbed,
+  # and the scan starts after the word whose basename is claude (it may follow node
+  # or bash), so the script path is never taken for the end of the options.
+  local seen=0 base
+  set -f
+  for w in $args; do
+    if [ "$seen" = 0 ]; then
+      base=${w##*/}; [ "$base" != claude ] || { seen=1; prev=claude; }
+      continue
+    fi
+    case "$prev" in --agent) set +f; printf '%s' "$w"; return 0 ;; esac
+    case "$w" in
+      --agent=*) set +f; printf '%s' "${w#--agent=}"; return 0 ;;
+      -*) ;;
+      *) case "$prev" in -*) ;; *) [ "$prev" = claude ] || { set +f; return 1; } ;; esac ;;
+    esac
+    prev=$w
+  done
+  set +f
+  return 1
+}
+# Is this session the marshal's? The stop itself names the agent; else the --agent
+# its claude process (the nearest ancestor that is claude) was started with, which
+# is the live fact; only a command line with no --agent (claude --resume, -c) falls
+# back to the agent its transcript records.
 loopable_is_marshal() {
-  case "$AGENT_TYPE" in marshal|*:marshal|*-marshal) return 0 ;; esac
-  local q=$$ n=0 args b c
+  loopable_marshal_name "$AGENT_TYPE" && return 0
+  local q=$$ n=0 args b c v=""
   while [ -n "$q" ] && [ "$q" -gt 1 ] 2>/dev/null && [ "$n" -lt 40 ]; do
-    args=$(ps -o args= -p "$q" 2>/dev/null) || return 1
+    args=$(ps -o args= -p "$q" 2>/dev/null) || break
     b=""; c=""; read -r b c _ <<<"$args" || true; b=${b##*/}; c=${c##*/}
     if [ "$b" = claude ] || { [ "$c" = claude ] && case "$b" in node|bash|sh|zsh) true ;; *) false ;; esac; }; then
-      printf '%s\n' "$args" | grep -qE -e '--agent[ =]([A-Za-z0-9_-]+:)?marshal( |$)'
-      return
+      v=$(loopable_agent_arg "$q" "$args") || v=""
+      break
     fi
     q=$(ps -o ppid= -p "$q" 2>/dev/null | tr -d ' ')
     n=$((n + 1))
   done
-  return 1
+  [ -z "$v" ] || { loopable_marshal_name "$v"; return; }
+  loopable_marshal_name "$(loopable_transcript_agent "$TRANSCRIPT")"
 }
 loopable_remind() {
   [ "$ACTIVE" = true ] && return 0
@@ -168,8 +216,9 @@ WTS
     # claude, which opens its own lane before its first start) skips nothing. A
     # fact about the session, never a name that outlives its lane. A read that
     # fails excludes nothing, as before. A marshal resumed with no --agent on its
-    # new command line (claude --resume, -c) and no agent_type on its stop is not
-    # recognised: it counts its drivers' worktrees too, the reminder of before.
+    # new command line (claude --resume, -c) is recognised by its transcript's
+    # agent-setting record; one with neither that, nor --agent, nor agent_type on
+    # its stop is not: it counts its drivers' worktrees too, the reminder of before.
     if loopable_is_marshal; then
       heldany=$(loopable_get "/agent/projects/$project/lanes?state=open" |
         jq -r '.lanes[]? | .items[]?.item_id // empty' 2>/dev/null) || heldany=""
