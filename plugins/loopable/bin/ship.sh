@@ -393,8 +393,10 @@ EOF
 Run the verifier again over the whole brief. Nothing has been closed."
 fi
 
-# not_met BECOMES skipped, AND SAYS SO. `met`, `skipped` and `after_merge` are
-# the only endings a close may write (CRITERION_ENDINGS in api/lib/sessions.mjs) —
+# not_met BECOMES skipped, AND SAYS SO. `met`, `skipped`, `after_merge` and
+# `not_run` are the endings a close may write (CRITERION_ENDINGS in
+# api/lib/sessions.mjs); this close sends the first three, because not_run is
+# the close after the merge's alone (576), sent by the driver —
 # `open` is absent because a complete close whose criterion is still open
 # contradicts itself. So a criterion the verifier could not get to met is
 # recorded as the decision it is, with the words "not met" carried into

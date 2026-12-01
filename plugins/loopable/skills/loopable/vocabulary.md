@@ -366,7 +366,8 @@ fault anything is.
 - **in_review** — the work is written and a person has to read it.
 - **verifying** — merged, and waiting on the deploy: a criterion only the
   deploy can show is checked after the merge, and the item goes back to
-  in_review once every criterion is met.
+  in_review once every criterion is met, or is recorded not run, with a
+  reason, because only a person can check it.
 - **done** — the work is accepted, by a person or by an agent acting for one, and the trail says who.
 - **blocked** — waiting on something else in the world.
 - **awaiting_input** — waiting on an answer from a person.

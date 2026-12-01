@@ -855,7 +855,13 @@ required ones — and nothing in the hand-over list sends it to the person.
      criterion `met` — the ones met before the merge as the close recorded
      them, each after-merge one with what its check showed — and
      `screenshot_ids` from the close it follows. That close moves the item
-     back to `in_review`, and only one with every criterion met can.
+     back to `in_review`, and only one with every criterion met can. One
+     exception (576): a criterion whose verify method is `manual` that only a
+     person can check after the deploy is sent `not_run`, its `implemented_at`
+     the reason naming what the person checks; the close is accepted, the
+     item goes to `in_review` for that person, and the note and the close
+     show what waits. Any other criterion `not_run`, or one with no reason,
+     is a 422 and the item stays `verifying`.
   6. **A failed check is a new bug**: `add_item` kind `bug` with the check, what
      it showed and the merge sha, `link_items` it as blocking the item, and say
      it to the person at once. Close the after-merge session `error`, its
