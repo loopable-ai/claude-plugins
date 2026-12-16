@@ -696,11 +696,28 @@ Post it by hand:  gh pr comment $PR_URL --body-file $COMMENT"
       command -v timeout >/dev/null 2>&1 && FETCH_BOUND="timeout 60"
       if $FETCH_BOUND git -C "$WORKTREE" fetch --quiet origin "$MAIN_BRANCH" > "$STATE/main-out" 2>&1; then
         MAIN_SHA=$(git -C "$WORKTREE" rev-parse --verify --quiet FETCH_HEAD 2>/dev/null)
-        git -C "$WORKTREE" merge-tree --write-tree --quiet "$MAIN_SHA" "$HEAD_SHA" > "$STATE/main-out" 2>&1
+        # No --quiet (625): git 2.43 knows --write-tree and not --quiet, and a
+        # git older than 2.38 knows neither. The exit status is the answer, the
+        # output is discarded into main-out: 0 clean, 1 conflict, anything else
+        # (usage, a bad option) is a check that could not run here.
+        git -C "$WORKTREE" merge-tree --write-tree "$MAIN_SHA" "$HEAD_SHA" > "$STATE/main-out" 2>&1
         case $? in
           0) MAIN_STATE=clean ;;
           1) MAIN_STATE=conflict ;;
-          *) MAIN_STATE=unknown ;;
+          *)
+            # THE FALLBACKS (625), before "could not be checked": main already
+            # inside the head merges trivially; else GitHub's own answer, which
+            # reads UNKNOWN for seconds after a push and so only decides when
+            # it says MERGEABLE or CONFLICTING.
+            MAIN_STATE=unknown
+            if git -C "$WORKTREE" merge-base --is-ancestor "$MAIN_SHA" "$HEAD_SHA" >/dev/null 2>&1; then
+              MAIN_STATE=clean
+            else
+              case $(gh pr view "$PR_URL" --json mergeable --jq .mergeable 2>/dev/null) in
+                MERGEABLE) MAIN_STATE=clean ;;
+                CONFLICTING) MAIN_STATE=conflict ;;
+              esac
+            fi ;;
         esac
       else
         MAIN_STATE=unknown

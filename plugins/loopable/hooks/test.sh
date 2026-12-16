@@ -34,6 +34,11 @@ body_file() {
 [ -n "${STUB_GH_CALLS:-}" ] && printf '%s\n' "$*" >> "$STUB_GH_CALLS"
 case "$*" in
   *"--name-only"*) cat "$STUB_FILES" ;;
+  # GitHub's own mergeable state (625), the fallback when git cannot merge-tree.
+  # Unset is a lookup that fails.
+  *"pr view"*"--json mergeable"*)
+    [ -n "${STUB_MERGEABLE:-}" ] || exit 1
+    printf '%s\n' "$STUB_MERGEABLE" ;;
   # ONE VIEW CARRYING BOTH, the way the guard asks for it: the body and the
   # sha describe the same PR at the same instant.
   *"--json body,headRefOid"*)
@@ -3199,6 +3204,64 @@ report pass met met
 PATH="$STUB:$NOTO" run_ship --close
 check "no timeout command, a clean pass — exits 0" 0 "$RC"
 check "  it is marked ready"                       1 "$(gh_ran_on ready "$EXISTING")"
+: > "$STUB_PR_URL"
+
+echo
+echo " the merge check on a git that cannot run it as written (625):"
+# A git on PATH that refuses what an older git refuses, and is the real git
+# otherwise. OLDGIT_REJECT=quiet is 2.43 (--write-tree, no --quiet); =write-tree
+# is anything before 2.38 (merge-tree takes three arguments and prints usage).
+REAL_GIT=$(command -v git)
+OLDGIT="$STUB/oldgit"; mkdir -p "$OLDGIT"
+cat > "$OLDGIT/git" <<OLD
+#!/usr/bin/env bash
+for a in "\$@"; do
+  if [ "\$a" = merge-tree ]; then
+    for b in "\$@"; do
+      [ "\$b" = "--\${OLDGIT_REJECT:-none}" ] || continue
+      [ "\$b" = --quiet ] && echo "error: unknown option \\\`quiet'" >&2
+      echo "usage: git merge-tree <base-tree> <branch1> <branch2>" >&2
+      exit 129
+    done
+  fi
+done
+exec "$REAL_GIT" "\$@"
+OLD
+chmod +x "$OLDGIT/git"
+printf '%s\n' "$EXISTING" > "$STUB_PR_URL"
+
+# git 2.43: --write-tree is there, --quiet is not. Behind main, clean.
+printf 'elsewhere\n' > "$OTHER/elsewhere.txt"
+git -C "$OTHER" fetch -q origin && git -C "$OTHER" reset -q --hard "$MAIN_ORIG"
+git -C "$OTHER" add elsewhere.txt && git -C "$OTHER" commit -qm "main moves on" && git -C "$OTHER" push -q origin main
+report pass met met
+OLDGIT_REJECT=quiet PATH="$OLDGIT:$PATH" run_ship --close
+check "a git that rejects --quiet, behind main but clean — exits 0" 0 "$RC"
+check "  it is marked ready"                        1 "$(gh_ran_on ready "$EXISTING")"
+check "  and never says it could not check"         0 "$(shipped | grep -c 'could not be checked')"
+
+# A git with no --write-tree, main moved so it is not in the head: GitHub decides.
+report pass met met
+STUB_MERGEABLE=MERGEABLE OLDGIT_REJECT=write-tree PATH="$OLDGIT:$PATH" run_ship --close
+check "no --write-tree, GitHub says MERGEABLE — exits 0" 0 "$RC"
+check "  it is marked ready"                        1 "$(gh_ran_on ready "$EXISTING")"
+report pass met met
+STUB_MERGEABLE=CONFLICTING OLDGIT_REJECT=write-tree PATH="$OLDGIT:$PATH" run_ship --close
+check "no --write-tree, GitHub says CONFLICTING — exits non-zero" 1 "$RC"
+check "  it stays a draft because it conflicts"     1 "$(shipped | grep -c 'stays a draft: its head conflicts with main')"
+report pass met met
+STUB_MERGEABLE=UNKNOWN OLDGIT_REJECT=write-tree PATH="$OLDGIT:$PATH" run_ship --close
+check "no --write-tree, GitHub says UNKNOWN — could not be checked" 1 "$(shipped | grep -c 'could not be checked')"
+report pass met met
+OLDGIT_REJECT=write-tree PATH="$OLDGIT:$PATH" run_ship --close
+check "no --write-tree, GitHub unreachable — could not be checked" 1 "$(shipped | grep -c 'could not be checked')"
+# Main already inside the head: no GitHub needed.
+git -C "$SHP_ORIGIN" update-ref refs/heads/main "$MAIN_ORIG"
+report pass met met
+OLDGIT_REJECT=write-tree PATH="$OLDGIT:$PATH" run_ship --close
+check "no --write-tree, main contained in the head — exits 0" 0 "$RC"
+check "  it is marked ready"                        1 "$(gh_ran_on ready "$EXISTING")"
+git -C "$SHP_ORIGIN" update-ref refs/heads/main "$MAIN_ORIG"
 : > "$STUB_PR_URL"
 
 echo
