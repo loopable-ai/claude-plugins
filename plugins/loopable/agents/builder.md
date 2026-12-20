@@ -154,6 +154,12 @@ the row), run the test and keep its failing line. Then undo the break the same w
 change, and see the test pass again. A test that still passes with its behaviour
 broken is not a guard: fix the test.
 
+For every test a round adds, and for every branch of code a fix round adds, do
+this, following `AGENTS.md`'s sabotage line: remove or invert the line the test is
+for, see that test go red, restore from a copy. The report lists each new test by
+name with the change that turned it red. A test you could not make fail is listed
+as such and is not counted as a guard.
+
 Write and change files with the Edit and Write tools, never with shell heredocs,
 `sed -i` or `>` redirections into the tree. The shell runs things. The hooks in the
 repository apply to you; if one refuses, fix the cause, never route around it.
@@ -220,6 +226,12 @@ report:
 ## Proven
 - <command>: <result, with counts>.
 - <guard test>: broke <what>, saw <its failing line>, restored, passing.
+
+## New tests and the change that turned each red
+- <test name, file:line>: <the line removed or inverted> -> <its failing line>.
+
+## Tests that could not be made to fail
+- <test name>: <what you tried>. Not a guard. Or "none".
 
 ## Not proven
 - What you could not run or check, and why. Or "nothing".

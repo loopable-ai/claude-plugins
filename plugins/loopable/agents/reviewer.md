@@ -164,6 +164,11 @@ repository documents, record the command and the count, and say so if you could
 not. **A count, not a colour** — a suite that silently skips half its cases is
 green.
 
+**The red list.** Read the build report's "New tests and the change that turned
+each red" and "Tests that could not be made to fail". A new test with no stated
+red, or a new branch of code (a fix round's especially) with no test that can
+fail, is a finding; grade it as a guard test that cannot fail, above.
+
 **Doctrine.** Every rule the project states about itself, checked against this
 diff. A violation is a finding even when the code works; that is what a written
 rule is for.
