@@ -355,6 +355,22 @@ any more. A number is never reused, so a ref written down a year ago still
 points where it pointed. The uuid is still there and still works; it is simply
 not a name.
 
+## Source mode
+
+A project's source mode says where its backlog comes from, and so who owns what the work items say: one of five words, native by default.
+
+- **native**: the backlog is Loopable's own, and every work item is written here.
+- **link**: the project keeps a stored link to a repository and no more; the backlog is still Loopable's own.
+- **one-way**: an external tracker owns the fields it mirrors and Loopable only reads them; allowed in the Playground studio alone until the mirror works.
+- **two-way**: listed so the word is known, and not planned; the API refuses it, and no project holds it.
+- **migrated**: the backlog was mirrored once, the source is disconnected, and Loopable owns it from now on.
+
+**When.** Whenever somebody, a person or an agent, has to know whether the backlog in front of them is the original or a copy. A studio admin or pm sets it in the project's settings; no token does.
+
+**Not when.** Not a way to say how the code is hosted. A project's repository link is a stored link and does not change the mode.
+
+**Why.** Every agent used to assume native, and that was true only because nothing else existed. A mode written down is a fact the product owner and a coding agent can read, and a change of it is on the project's trail with who made it.
+
 ## States
 
 A state says where an item is right now — not how good it is, and not whose
