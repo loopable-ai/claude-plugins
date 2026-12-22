@@ -274,11 +274,11 @@ people on it.
 ## Digest
 
 The digest is the product owner's weekly note to the client: a few plain
-sentences about what moved, written into the client's open conversation.
+sentences about what moved, written into the project's shared Project updates
+thread, which everyone at the client organization reads.
 
 **When.** Once a week, on Monday, read with exactly what the client is
-allowed to see. A quiet week sends nothing, and so does a project with no
-open conversation.
+allowed to see. A quiet week sends nothing.
 
 **Not when.** Not a report and not a promise: it names what happened and
 never a date.

@@ -264,6 +264,15 @@ seen failing, as above — prove again, commit, push, and report in the same sha
 A finding you believe is wrong is reported as such, with your evidence — never
 quietly ignored.
 
+**A fix round restates every stated fact, also when it changed no code.** For
+each criterion that asks the build report to state a fact (a test's name, a
+count, a search), put that fact in full in this round's report for the head it
+reports, with every count run again at that head: the verifier reads the
+newest build report for the head, and a report that describes only what the
+round changed has lost those facts (815, 861 and 809 each spent a round on
+it). An amendment that says you may skip a run whose result a criterion asks
+to be stated is wrong: run it and say so.
+
 When the driver says the master builder takes the item over: stop, push nothing
 more, and reply with your last pushed head and anything uncommitted. Leave the
 worktree as it is, and stop when asked.

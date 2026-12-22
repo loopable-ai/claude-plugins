@@ -891,7 +891,11 @@ would not start because of the change):
 1. Append the round's amendment to `<state>/brief.md`: dated, at most ten lines,
    each finding verbatim with its `path:line` and the absolute path of the report
    or log that shows it (`<state>/rounds/<n>/`, or `gh run view <id>
-   --log-failed` for a red check). Once the worktree is gone, the rounds and
+   --log-failed` for a red check). One more line lists, by number, the criteria
+   that ask the build report to state a fact (a test's name, a count, a search),
+   so the builder restates each one for the new head; an amendment never tells
+   the builder it may skip a run whose result a criterion asks to be stated.
+   Once the worktree is gone, the rounds and
    the brief file are in `<archive>` (`loopable/archive/<ref>/`), and that is
    where they are read and amended.
 2. Post `fix_round` on the session that closed with that verdict: the round

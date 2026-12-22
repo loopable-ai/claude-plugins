@@ -4399,6 +4399,17 @@ verdict_458() {
 }
 check "453 shape: the source verifier.md names holds the fact in the file, so pass" pass "$(verdict_458)"
 
+# 902: a fix round lost the stated facts on 815, 861 and 809. The builder's and
+# the master builder's fix-round sections restate them for the head, and the
+# driver's amendment lists the criteria and never allows skipping a run.
+echo " a fix round restates every stated fact (902):"
+check "builder: a fix round restates each stated fact for its head, counts run again, also with no code change" 1 \
+  "$(has_all "$AGENTS/builder.md" '**A fix round restates every stated fact, also when it changed no code.**' 'that asks the build report to state a fact' 'in full in this round'"'"'s report for the head it' 'with every count run again at that head')"
+check "masterbuilder: a further round restates each stated fact for its head, counts run again, also with no code change" 1 \
+  "$(has_all "$AGENTS/masterbuilder.md" '**A further round restates every stated fact, also when it changed no code.**' 'that asks the build report to state a fact' 'in full in this round'"'"'s report for the head it' 'with every count run again at that head')"
+check "driver: the amendment lists the criteria that ask the build report to state a fact, and never lets the builder skip a run" 1 \
+  "$(has_all "$AGENTS/driver.md" 'lists, by number, the criteria that ask the build report to state a fact' 'an amendment never tells the builder it may skip a run whose result a criterion asks to be stated')"
+
 # 483: the skill's tool table has a features row and sends a new feature nowhere near propose
 SKILLM="$HERE/../skills/loopable/SKILL.md"
 check "SKILL.md tool table has a features row" 1 \

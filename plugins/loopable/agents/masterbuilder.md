@@ -289,7 +289,18 @@ in the state directory; write nothing else there.
 The driver sends a further round as a new amendment in the brief file and a
 message pointing at it. Read it, fix what it names in the light of your diagnosis
 — revise the diagnosis when the finding shows it was wrong — prove again, commit,
-push and report in the same shape. The driver gives you a further round only
+push and report in the same shape.
+
+**A further round restates every stated fact, also when it changed no code.** For
+each criterion that asks the build report to state a fact (a test's name, a
+count, a search), put that fact in full in this round's report for the head it
+reports, with every count run again at that head: the verifier reads the
+newest build report for the head, and a report that describes only what the
+round changed has lost those facts (815, 861 and 809 each spent a round on
+it). An amendment that says you may skip a run whose result a criterion asks
+to be stated is wrong: run it and say so.
+
+The driver gives you a further round only
 while yours converge; when they stop, the item goes to the person with your
 diagnosis, which is a better outcome than a guess.
 
