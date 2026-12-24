@@ -436,6 +436,14 @@ keeps the browser tools and the reviewer keeps none: running the app is the
 verifier's evidence, and gathering it in a review would blur the line that makes
 both reports worth reading.
 
+**A criterion only production can show.** On a machine with the Playground
+profiles file (`~/.config/loopable/playground-profiles.json`), the verifier
+signs in to `app.loopable.ai` as a test profile with
+`scripts/playground-signin.mjs`, which types the password itself, stops on an
+account that shows any studio but the Playground, and writes nothing. Without
+the file the criterion closes `not_run`, as before. The rules are in
+`agents/verifier.md`, "Signing in to the Playground".
+
 **Everything lands under `.git/loopable/`** — the reports, the evidence
 directory, the pull request body and comment — for the reason the item and session ids do:
 a file the git directory owns cannot be committed, so there is no `.gitignore`

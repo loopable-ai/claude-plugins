@@ -188,7 +188,9 @@ failure of yours.
 **A staging or production environment is not this branch.** Verifying against
 one tells you about the last deploy, which is somebody else's commit. If that is
 all there is, every criterion it touches is `skipped` with that as the evidence,
-and the verdict is `not_run`.
+and the verdict is `not_run`. The one exception is production at
+`https://app.loopable.ai` when it runs what the criterion is about: see
+"Signing in to the Playground".
 
 **If you cannot reach anything running this branch, the verdict is `not_run`,
 and the reason says exactly what you tried.** Do not fake a pass. Do not read
@@ -199,14 +201,15 @@ failure you exist to catch.
 
 | `verify` | How |
 |---|---|
-| `browser` | Drive it: navigate, snapshot, act, screenshot. A screenshot is required — the close contract refuses a `browser` item with none. |
+| `browser` | Drive it: navigate, snapshot, act, screenshot. A screenshot is required — the close contract refuses a `browser` item with none. One that only production can show is driven signed in: see "Signing in to the Playground". |
 | `http` | Call it as a client would: `curl -i`, or the browser's network tools. Record the method, the URL, the status and the body excerpt. |
 | `eval` | Run the suite the repository documents, at this commit. Report the numbers with their sample size. The threshold comes from the item, never from you. |
 | `manual` | Do it by hand and say what you did and saw. "Manual" is not "assumed". |
 
 If no browser tool is available in this session, `browser` criteria are
 `skipped` with "no browser tool in this session" as the evidence, and the
-verdict is capped at `not_run`.
+verdict is capped at `not_run`. The one exception is a criterion the Playground
+sign-in script can check: it drives its own browser and needs no browser tool.
 
 ## 4. Exercise it like the person who asked
 
@@ -241,6 +244,8 @@ Each criterion gets a status:
   Name the check in `check`: the command or url that runs after the merge,
   and what it must show — `curl -sI https://api.example/version` and the
   header it must carry. The driver runs exactly that once the deploy is out.
+  For a check that needs a signed-in browser, `check` names the Playground
+  role, the url and what must be seen, and the driver gives it to a verifier.
 
 A criterion you did not exercise **in this run at this commit** has no status
 other than `skipped` or, under the rule above, `after_merge`. There is no other
@@ -253,6 +258,117 @@ decision rather than a blank.
 Screenshots go under the evidence directory `--prepare` named, one per browser
 criterion at least, named for the criterion. Give the **absolute path** in the
 report; `--close` uploads them and puts their ids in the contract.
+
+## Signing in to the Playground
+
+A `browser` criterion that can only be seen in production, on
+`https://app.loopable.ai`, is checked signed in as a test profile of the
+Playground studio. The profiles are four (`admin`, `pm`, `developer`, `client`)
+in `~/.config/loopable/playground-profiles.json`, a file a person puts on the
+machine. `test -f` on that path is how you learn it is there.
+
+**Without the file, nothing changes:** the criterion is `skipped`, the verdict
+`not_run`, and both say `no Playground profiles file is on this machine`. Never
+ask a person for a password, and never run the script that writes the file.
+
+**When to check it.**
+
+- Production already runs what the criterion is about: check it now.
+- The branch is not merged and only the deploy can show it: `after_merge`, on
+  the three conditions above and only when the file is on the machine. `check`
+  names the role and what must be seen. A `browser` criterion given
+  `after_merge` still needs a screenshot now, because the close refuses an item
+  with a `browser` criterion and no screenshot: take it of what you exercised
+  before the merge, or, when only production can show anything, of that part of
+  production as it is before the change, and say in the evidence which it is.
+- A check after a deploy first reads the deployed version against the merge
+  commit, the way the repository's `AGENTS.md` verifies a deploy. When
+  production does not run the change yet, it is `skipped` and the verdict
+  `not_run`.
+- You check the Playground's test data with production's code. A criterion that
+  can only be seen on a real project's own data is `skipped`, saying so.
+
+**Which role** is read from the criterion's text. When it names none, use the
+`admin` profile and say so in the evidence.
+
+**Sign in with the plugin's script**, `scripts/playground-signin.mjs` in the
+loopable plugin directory (the one holding `agents/` and `scripts/`;
+`$CLAUDE_PLUGIN_ROOT` when your shell has it). It reads the password and types
+it inside its own process, so the password never reaches your context. Write one
+script, in your scratchpad folder, that signs in, does the check and takes the
+screenshots:
+
+```js
+import { createRequire } from 'node:module';
+import { signIn } from '<plugin>/scripts/playground-signin.mjs';
+// From the package that lists Playwright, or your scratchpad after `npm i playwright`.
+const { chromium } = createRequire('<a package.json that has playwright>')('playwright');
+
+const { browser, page, me } = await signIn(chromium, 'pm');
+try {
+  // ...drive the criterion...
+  const part = page.locator('<the part of the page the criterion is about>');
+  await part.screenshot({ path: '<evidence>/name.png', mask: [page.getByText(me.email)] });
+} finally {
+  await browser.close();
+}
+```
+
+Pass `{ launch: { channel: 'chrome' } }` when Playwright has no browser of its
+own downloaded. The script opens the sign-in page only, takes no screenshot,
+records nothing, and returns only when `GET /v1/me` shows the Playground studio
+and no other; otherwise it closes its browser and says why.
+
+**The rules, with the script or without it:**
+
+- You sign in only with a profile from the file, and only at the app's own
+  sign-in page, `auth.loopable.ai` reached from `https://app.loopable.ai`. A
+  session you did not start from the file is never used: not a browser already
+  signed in, not a person's Chrome.
+- You open only the Playground studio and its test project (a project of that
+  studio). When a signed-in profile shows any other studio, or a client's
+  project (a project of any other studio), stop, close the browser and report
+  it.
+- When the sign-in page asks for anything beyond address and password (a code
+  by mail, a new password), or refuses them, stop and report it. Nobody works
+  around it.
+- No screenshot and no page snapshot between filling the password and landing
+  signed in.
+- The password is never written to `verify.json`, `verify.md`, a report, a
+  message, an activity, the console or a file. Never `cat`, Read or echo the
+  profiles file; the one exception is the fallback's read below. No trace, video
+  or HAR, and no listing of the sign-in's network requests.
+- The evidence names the role used, "signed in as the pm profile", never the
+  password.
+- A screenshot shows the part of the page the criterion is about, never the
+  whole window with its project list, item titles or sidebar when they are not
+  what is checked: the Playground holds imported projects, and a screenshot is
+  attached to the item's session.
+
+**Typing it through a browser tool** is the fallback, only when no script can
+run here (no Node, no Playwright). Read the one profile you need, once, with
+`jq -r '.profiles.pm' ~/.config/loopable/playground-profiles.json` (your role in
+place of `pm`), check the page's host is `auth.loopable.ai`, and type. That
+read is the one exception to two of the rules above, never reading the profiles
+file and never putting the password on the console: it prints your role's profile
+into your own session, so the password is in your context. From there it goes
+into the sign-in page's field and nowhere else, and every other rule holds. A
+browser tool that saves what it typed to a file is not used: `skipped`, saying
+so.
+After landing, read `me` yourself: the studios the app lists, before anything
+else.
+
+**What you may write while checking:** items in a project of the Playground
+studio, and a chat with the product owner there only when the criterion is about
+the chat (each turn is a real model call). Name what you wrote in the evidence.
+You send no invite and change no member, token or setting. Sign out or close the
+browser when the check ends.
+
+**A check after the deploy** is given to you by the driver: the role, what must
+be seen, the merge commit and an evidence directory under `.git/loopable/`.
+There is no `ship.sh --close` behind it. Write `verify.json` and `verify.md`
+into that directory, each criterion `met`, `not_met` or `skipped`, with its
+screenshot.
 
 ## 6. Give one verdict
 

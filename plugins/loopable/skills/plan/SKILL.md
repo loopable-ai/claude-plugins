@@ -98,7 +98,10 @@ asking, against its brief:
   Every open question on the brief is one of these.
 - **How each criterion is observed.** In which registered environment, with
   which data, by which verify method — and whether one can only be seen after a
-  deploy, which closes `not_run` before a merge.
+  deploy, which closes `not_run` before a merge. A `browser` criterion on
+  `https://app.loopable.ai` with the Playground profiles file on the machine
+  is not such a case: the verifier gives it `after_merge`, naming the role, and
+  signs in to check it after the deploy.
 - **Collisions.** Another batch item, an `in_progress` or `in_review` item, an
   open pull request or a worktree that changes the same files, or that this one
   depends on.

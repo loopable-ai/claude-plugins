@@ -850,11 +850,23 @@ required ones — and nothing in the hand-over list sends it to the person.
   4. Run each `after_merge` criterion's check exactly as its `implemented_at`
      names it — a read, never a write to production data — and post
      `after_merge` with step `check`, the result and what it showed.
-  5. Close the after-merge session: `open_session` on the item, then
+     A check that names a Playground role is not yours to run: give
+     `loopable:verifier` the role, what must be seen, the merge sha and the
+     evidence directory `<archive>/after-merge/`. `open_session` on the item
+     (the after-merge session step 5 closes), upload the verifier's screenshots
+     as attachments on it (the API's three calls each, as above), keep their
+     ids, and take its status as the result. What it may write in the
+     Playground, `agents/verifier.md` says; that is the one write
+     a check makes. A check it could not run (no Playground profiles file is
+     on this machine, say) is not met: close the after-merge session `error`
+     with that reason and say it to the person; the item stays `verifying`.
+  5. Close the after-merge session: `open_session` on the item (unless step 4
+     opened it), then
      `close_session` complete, at the merge sha, verdict `pass`, every
      criterion `met` — the ones met before the merge as the close recorded
      them, each after-merge one with what its check showed — and
-     `screenshot_ids` from the close it follows. That close moves the item
+     `screenshot_ids` from the close it follows, with the ids of step 4's
+     screenshots added. That close moves the item
      back to `in_review`, and only one with every criterion met can. One
      exception (576): a criterion whose verify method is `manual` that only a
      person can check after the deploy is sent `not_run`, its `implemented_at`

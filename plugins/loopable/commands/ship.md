@@ -80,6 +80,10 @@ neither job yourself:
   to `<state>/build-report.md` (a run by hand with no builder writes it itself or
   goes without): the builder's claim, not evidence, and
   the only place a fact a criterion asks to be stated is read from.
+  A `browser` criterion only production can show is not `not_run` by itself:
+  on `https://app.loopable.ai` with the Playground profiles file on the
+  machine, the verifier signs in to check it (`agents/verifier.md`, "Signing in
+  to the Playground").
   It writes `.git/loopable/verify.json` and `.git/loopable/verify.md`.
 - the **reviewer** (`loopable:reviewer`) — give it the criteria, the HEAD sha and
   the default branch, and in a fix round the sha the last review was made at and

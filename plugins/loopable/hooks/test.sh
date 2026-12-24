@@ -4890,6 +4890,39 @@ done
 check "verifier: a screenshot is an absolute path in the evidence directory, never relative, never in the checkout, an unset variable fails the write" 1 \
   "$(has_all "$AGENTS/verifier.md" 'absolute path in the evidence directory' '`--prepare` named' '(under `<wt gitdir>/loopable/`)' 'never to a relative path' 'never into the checkout' 'the write fails when it is not')"
 
+echo " the verifier signs in to the Playground (862):"
+PGV="$AGENTS/verifier.md"
+check "verifier: without the profiles file it closes not_run naming it, and asks nobody for a password" 1 \
+  "$(has_all "$PGV" 'Without the file, nothing changes' 'the criterion is `skipped`, the verdict `not_run`' '`no Playground profiles file is on this machine`' 'Never ask a person for a password')"
+check "verifier: no screenshot between the password and landing, and the password is written nowhere" 1 \
+  "$(has_all "$PGV" 'No screenshot and no page snapshot between filling the password and landing signed in.' 'The password is never written to `verify.json`, `verify.md`, a report, a message, an activity, the console or a file.' 'The evidence names the role used')"
+check "verifier: only a profile from the file, the app's own sign-in page, the Playground and its test project, stop otherwise" 1 \
+  "$(has_all "$PGV" 'only with a profile from the file' "only at the app's own sign-in page" 'only the Playground studio and its test project' 'any other studio, or a client'"'"'s project' 'stop, close the browser and report it')"
+check "verifier: what it may write there, and that it signs out" 1 \
+  "$(has_all "$PGV" '**What you may write while checking:** items' 'a chat with the product owner there only when the criterion is about the chat' 'You send no invite and change no member, token or setting. Sign out or close the browser when the check ends.')"
+check "verifier: the script types the password, a browser tool only as the fallback" 1 \
+  "$(has_all "$PGV" '**Sign in with the plugin'"'"'s script**' 'so the password never reaches your context' 'is the fallback, only when no script can run' 'That read is the one exception to two of the rules above, never reading the profiles file and never putting the password on the console')"
+check "verifier: an after_merge browser criterion still carries a screenshot" 1 \
+  "$(has_all "$PGV" 'A `browser` criterion given `after_merge` still needs a screenshot now' 'the close refuses an item with a `browser` criterion and no screenshot')"
+check "verifier: a session with no browser tool still runs the sign-in script" 1 \
+  "$(has_all "$PGV" 'The one exception is a criterion the Playground sign-in script can check' 'needs no browser tool')"
+check "verifier: a screenshot shows the part the criterion is about, never the whole window" 1 \
+  "$(has_all "$PGV" 'A screenshot shows the part of the page the criterion is about, never the whole window' 'await part.screenshot(')"
+check "driver: the after-merge session is opened before the upload, and the close cites those screenshots" 1 \
+  "$(printf '%s' "$OWED_STEP" | grep -E '`open_session` on the item \(the after-merge session step 5 closes\), upload' | grep -cF "with the ids of step 4's screenshots added")"
+check "driver: a check that names a Playground role goes to a verifier" 1 \
+  "$(printf '%s' "$OWED_STEP" | grep -cF 'A check that names a Playground role is not yours to run: give `loopable:verifier`')"
+check "plan skill and ship.md no longer say a production browser criterion is always not_run" "1 1" \
+  "$(has_all "$HERE/../skills/plan/SKILL.md" 'is not such a case: the verifier gives it `after_merge`') $(has_all "$HERE/../commands/ship.md" 'is not `not_run` by itself')"
+# The script itself, against a stand-in for Playwright: one check per case, and
+# the count is pinned so a harness that stops early cannot pass.
+PG_OUT=$(node "$HERE/../scripts/test-playground-signin.mjs" 2>&1)
+check "sign-in script: every case ran" "30 0" \
+  "$(printf '%s\n' "$PG_OUT" | grep -cE $'\t(ok|no)$') $(printf '%s\n' "$PG_OUT" | grep -cvE $'\t(ok|no)$')"
+while IFS=$'\t' read -r name result; do
+  check "sign-in script: $name" ok "$result"
+done <<< "$PG_OUT"
+
 echo " a driver never rewrites its lane (569):"
 check "driver: a lane changes only with the narrow writes, never rewrite, because rewrite replaces the lane whole and drops the stops it does not send" 1 \
   "$(tr '\n' ' ' < "$AGENTS/driver.md" | tr -s ' ' | grep -cF '**Change your lane only with the narrow writes** (`add_path`, `remove_path`, `add_item`, `end`), and never with `rewrite`')"
