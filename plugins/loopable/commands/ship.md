@@ -53,10 +53,11 @@ included:
    Never an edit of its title or body. A merged or closed one is never this
    close's link;
 
-With `github_titles: off` in `.loopable.yaml`, steps 3 and 4 carry no title or
-ask: the title is `<type>(<scope>): <ref>`, the body has no ask, and the comment
-carries no criterion, reason or evidence text, only numbered criteria with their
-status, the verdict, the reviewer's `ship` or `hold`, and the session.
+   With `github_titles: off` in `.loopable.yaml`, steps 3 and 4 carry no title or
+   ask: the title is `<type>(<scope>): <ref>`, the body has no ask, and the
+   comment carries no criterion, reason or evidence text, only numbered criteria
+   with their status, the verdict, the reviewer's `ship` or `hold`, and the
+   session.
 
 5. `close_session` with the whole contract — brief revision, HEAD sha, the
    verdict and reason exactly as `verify.json` has them, every criterion with

@@ -16,6 +16,10 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 FAILED=0
 STUB=$(mktemp -d)
 trap 'rm -rf "$STUB"' EXIT
+# OUT OF THE CHECKOUT THE SUITE RUNS FROM (1318). `git -C ""` means the current
+# directory, so a fixture worktree that was never made would otherwise hand a
+# case this checkout's own state files, and the case would delete them.
+cd "$STUB" || exit 1
 
 # --- the stubs ------------------------------------------------------------
 # `gh` answers from files the case writes; `curl` from a fixed backlog.
@@ -2080,7 +2084,8 @@ check "naming harness and branch"      1 \
   "$(printf '%s' "$SB" | grep -c "\"harness\":\"claude-code\".*\"branch\":\"$BRANCH_READY\"")"
 # THE STATE GOES IN THE NEW WORKTREE, not this one: the next SessionStart there
 # has to RESUME this session rather than open a second one.
-NDIR="$(git -C "$WT" rev-parse --absolute-git-dir)/loopable"
+NDIR="$STUB/no-worktree/loopable" # no worktree made: never another one's state
+[ -n "$WT" ] && NDIR="$(git -C "$WT" rev-parse --absolute-git-dir)/loopable"
 check "the item is written into the NEW worktree"    "$READY" "$(cat "$NDIR/item" 2>/dev/null)"
 check "and the session with it"                      s-new "$(cat "$NDIR/session" 2>/dev/null)"
 check "nothing lands in the working tree"            0 "$(git -C "$WT" status --porcelain | grep -c .)"
@@ -3870,7 +3875,7 @@ check "1305  nor in the worktree path" "1 0" \
   "$([ -n "$T_WT" ] && echo 1) $(printf '%s\n' "$T_WT" | marks)"
 check "1305  nor in the claim's note" 0 "$(awk -F'\t' '$1 == "PATCH" {print $3}' "$STUB_CALLS" | marks)"
 check "1305  the hooks find the item from that branch" "$T_ITEM" \
-  "$(rm -f "$(git -C "$T_WT" rev-parse --absolute-git-dir)/loopable/item"
+  "$([ -n "$T_WT" ] && rm -f "$(git -C "$T_WT" rev-parse --absolute-git-dir)/loopable/item"
      LOOPABLE_REPO="$T_WT" bash -c '. "$1"; loopable_item' _ "$HERE/lib.sh")"
 
 t_config "start: sh $STUB/mkwt.sh <type>/<slug>"
@@ -3907,6 +3912,12 @@ check "1305 the main checkout's line counts in a worktree without it" off "$(tit
 start_config
 check "1305  and with no line in either, titles are on" on "$(titles "$T_OLD")"
 git -C "$SRT" worktree remove --force "$T_OLD"
+t_config "" "github_titles:"
+check "1318 the key with no value is off" off "$(titles "$SRT")"
+t_config "" "github_titles:   # a comment and no value"
+check "1318  with only a comment after it too" off "$(titles "$SRT")"
+check "1318 the suite runs outside every checkout, so an empty worktree path reaches none" none \
+  "$(git -C "" rev-parse --absolute-git-dir 2>/dev/null || echo none)"
 
 # ship.sh: what it writes to GitHub. Its own branch, so the line is committed
 # and pushed as the tree must be clean.
@@ -3966,6 +3977,8 @@ check "1305 the builder is told the title is type, scope and ref, and the body q
   "$(told agents/builder.md '`github_titles: off`, the title is `<type>(<scope>): <ref>` and nothing more') $(told agents/builder.md 'quoting neither the title, the ask nor a criterion')"
 check "1305 the driver's stand-in is told the same" 1 \
   "$(told agents/driver.md 'With `github_titles: off` in `.loopable.yaml`, the title of one you open is `<type>(<scope>): <ref>`, its body has no ask')"
+check "1318 the driver's stand-in for start.sh takes the kind for <slug>" 1 \
+  "$(told agents/driver.md 'With `github_titles: off` in `.loopable.yaml`, `<slug>` in either is the item'"'"'s kind, never its title.')"
 check "1305 and ship by hand" 1 \
   "$(told commands/ship.md 'the title is `<type>(<scope>): <ref>`, the body has no ask')"
 check "1305 a start by hand takes the kind for <slug>" 1 \

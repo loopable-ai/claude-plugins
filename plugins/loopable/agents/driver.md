@@ -608,7 +608,9 @@ printed and the record first — `git worktree list`, `<state>/session`,
   item's branch is reused, as the script reuses it, and otherwise one is made by
   the repository's own `start:` line in `.loopable.yaml` with its placeholders
   filled, or by the script's fallback, `.loopable/worktrees/<slug>` from
-  `origin/main` (read it in `bin/start.sh` rather than from memory). What a
+  `origin/main` (read it in `bin/start.sh` rather than from memory). With
+  `github_titles: off` in `.loopable.yaml`, `<slug>` in either is the item's
+  kind, never its title. What a
   broken start made and could not use, it took back; what stood before it, it
   never touched — check `git worktree list` before you make anything.
   `report_progress` `in_progress` with a note naming the branch; `open_session` with the harness,
