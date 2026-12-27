@@ -129,6 +129,26 @@ loopable_paths() { # the `paths:` list, one per line, trailing slashes stripped
          if (length) print; next }
        f && !/^[[:space:]]/ {f=0}' "$f"
 }
+# TITLES OFF GITHUB (1305). `github_titles: off` in .loopable.yaml: no item
+# title or ask goes into a branch, a worktree path, or a pull request's title,
+# body or comment. A SETTING, not a read of whether the item was imported: after
+# the switch to migrated the API says imported false for the same items.
+#
+# ANY VALUE BUT `on` IS OFF, so a misspelt value hides a title rather than
+# publishing it. And the MAIN checkout's file counts too: a worktree cut before
+# the line was added still has a config without it.
+loopable_titles_off() {
+  local r main f v
+  r=$(loopable_repo) || return 1
+  main=$(git -C "$r" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')
+  for f in "$r/.loopable.yaml" "${main:-$r}/.loopable.yaml"; do
+    [ -r "$f" ] || continue
+    v=$(sed -nE 's|^github_titles:[[:space:]]*([^#]*[^#[:space:]]).*|\1|p' "$f" | head -1)
+    [ -n "$v" ] && [ "$v" != on ] && return 0
+  done
+  return 1
+}
+
 # Does this change touch what the repository tracks in Loopable?
 #
 # NO CONFIG, NOTHING TRACKED. A repository without `.loopable.yaml` has not

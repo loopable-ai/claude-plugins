@@ -383,6 +383,16 @@ left standing was what made every retry refuse (344, 347, 352). The plugin's
 only other removal is the driver's cleanup, of worktrees whose pull request has
 ended (below).
 
+**Titles off GitHub.** One line in `.loopable.yaml`, `github_titles: off`, keeps
+item titles out of GitHub, for a repository working imported items whose titles
+are private. `start.sh` puts the item's kind where the title's words would go, so
+the branch is `<kind>/<kind>-<ref>`, or the `start:` line with the kind as
+`<slug>`. `ship.sh` titles a pull request it opens `<type>(<scope>): <ref>`, puts
+no ask in its body, and comments with numbered criteria and verdicts but no
+criterion, reason or evidence text. Any value but `on` is off, and the line in
+the main checkout's file counts in every worktree. Commit messages written by
+hand are not covered.
+
 **It cannot `cd` your session.** A running process cannot move the session that
 started it, so the last line does not pretend to — it says where the work is and
 leaves the choice between a new session there and this one editing under that

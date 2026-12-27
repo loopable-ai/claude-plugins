@@ -642,6 +642,10 @@ printed and the record first — `git worktree list`, `<state>/session`,
      `gh pr comment <url> --body-file <state>/pr-comment.md`, and
      `gh pr ready <url>` ONLY on a `pass` whose head merges into main as it
      stands — a `fail`, a `not_run` or a conflict leaves it a draft. Never an edit of its title or body.
+     With `github_titles: off` in `.loopable.yaml`, the title of one you open is
+     `<type>(<scope>): <ref>`, its body has no ask, and the comment carries no
+     criterion, reason or evidence text: numbered criteria with their status,
+     the verdict, the reviewer's `ship` or `hold`, and the session.
   5. `close_session` with the contract: `state` `complete`, the brief revision,
      the HEAD sha, the verdict and reason exactly as `verify.json` has them,
      every criterion with `implemented_at` and its status (`not_met` written as

@@ -3839,6 +3839,142 @@ check "the second-driver line names status, stage, the message thread and open_s
 check "and says its status is the messages it sends" 1 \
   "$(printf '%s' "$LANE_STEP" | grep -cF 'Write no separate status and no handoffs file' | sed 's/^[1-9][0-9]*$/1/')"
 
+# --- titles off GitHub (1305) ----------------------------------------------
+# `github_titles: off` in .loopable.yaml. The title is a marker, so any place it
+# reaches is found by one grep.
+echo
+echo " titles off GitHub (1305):"
+MARK_TITLE='S9.9 · Zanzibar private rollout'
+MARK_RE='zanzibar|private|rollout'
+T_ITEM=77777777-7777-4777-8777-000000000077
+cp "$STUB_ITEMS" "$STUB/items.1305"; cp "$STUB_PACK" "$STUB/pack.1305"; cp "$STUB_ITEM" "$STUB/item.1305"
+cp "$SRT/.loopable.yaml" "$STUB/srt-yaml.1305"
+marks() { grep -ciE "$MARK_RE"; } # how many lines of stdin carry a word of the title
+t_pack() { # t_pack <kind> <ref>
+  printf '{"items":[{"id":"%s","status":"ready","title":"%s","ref":"%s"}]}' "$T_ITEM" "$MARK_TITLE" "$2" > "$STUB_ITEMS"
+  jq -nc --arg i "$T_ITEM" --arg k "$1" --arg t "$MARK_TITLE" '{pack: {item: {id: $i, kind: $k, title: $t,
+    ask: "", body: "", status: "ready", status_note: "", brief_rev: 1, ready_blockers: [],
+    assignee_id: "me-1", assignee_name: "Me"}, criteria: [], neighbourhood: {nodes: [], edges: []},
+    decisions: [], environments: [], pack_bytes: 1, truncated: false, trimmed: []}}' > "$STUB_PACK"
+}
+t_config() { start_config "$1"; printf '%s\n' "${2-github_titles: off}" >> "$SRT/.loopable.yaml"; }
+
+t_config ""
+t_pack story 71
+run_start 71 > /dev/null
+T_BRANCH=story/story-71
+check "1305 no start: line — the branch is the kind and ref" "0 1" "$RC $(has_branch $T_BRANCH)"
+T_WT=$(wt_of $T_BRANCH)
+check "1305  no word of the title in any branch" 0 "$(git -C "$SRT" for-each-ref --format='%(refname)' | marks)"
+check "1305  nor in the worktree path" "1 0" \
+  "$([ -n "$T_WT" ] && echo 1) $(printf '%s\n' "$T_WT" | marks)"
+check "1305  nor in the claim's note" 0 "$(awk -F'\t' '$1 == "PATCH" {print $3}' "$STUB_CALLS" | marks)"
+check "1305  the hooks find the item from that branch" "$T_ITEM" \
+  "$(rm -f "$(git -C "$T_WT" rev-parse --absolute-git-dir)/loopable/item"
+     LOOPABLE_REPO="$T_WT" bash -c '. "$1"; loopable_item' _ "$HERE/lib.sh")"
+
+t_config "start: sh $STUB/mkwt.sh <type>/<slug>"
+t_pack bug 72
+run_start 72 > /dev/null
+check "1305 a start: line with <slug> alone — the kind and ref, a bug is a fix" "0 1" "$RC $(has_branch fix/bug-72)"
+check "1305  and its worktree path carries no word of the title" "1 0" \
+  "$([ -n "$(wt_of fix/bug-72)" ] && echo 1) $(wt_of fix/bug-72 | marks)"
+t_config "start: sh $STUB/mkwt.sh <type>/x-<ref>"
+t_pack story 73
+run_start 73 > /dev/null
+check "1305 a start: line with <ref> and no <slug> is unchanged" "0 1" "$RC $(has_branch feat/x-73)"
+t_config "start: sh $STUB/mkwt-fail.sh clean <type>/<slug>-<ref>"
+t_pack story 74
+run_start 74 > /dev/null
+check "1305 the start command start.sh prints is the kind and ref" 1 \
+  "$(grep -c 'mkwt-fail.sh clean feat/story-74$' "$STUB/out")"
+check "1305  and nothing it prints there carries a word of the title" 0 "$(sed -n '/start command failed/,$p' "$STUB/out" | marks)"
+t_config "start: sh $STUB/mkwt.sh <type>/y-<slug>" "github_titles: false"
+t_pack story 75
+run_start 75 > /dev/null
+check "1305 any value but on is off" "0 1" "$RC $(has_branch feat/y-story-75)"
+t_config "start: sh $STUB/mkwt.sh <type>/y-<slug>" "github_titles: on"
+t_pack story 76
+run_start 76 > /dev/null
+check "1305 on — the title's words, as without the line" "0 1" "$RC $(has_branch feat/y-zanzibar-private-rollout-76)"
+# A worktree cut before the line was added: the main checkout's file counts.
+T_OLD="$STUB/old-wt"
+git -C "$SRT" worktree add -q --detach "$T_OLD" origin/main
+printf 'project: p-1\n' > "$T_OLD/.loopable.yaml"
+titles() { LOOPABLE_REPO="$1" bash -c '. "$1"; loopable_titles_off && echo off || echo on' _ "$HERE/lib.sh"; }
+t_config ""
+check "1305 the main checkout's line counts in a worktree without it" off "$(titles "$T_OLD")"
+start_config
+check "1305  and with no line in either, titles are on" on "$(titles "$T_OLD")"
+git -C "$SRT" worktree remove --force "$T_OLD"
+
+# ship.sh: what it writes to GitHub. Its own branch, so the line is committed
+# and pushed as the tree must be clean.
+T_PREV=$(git -C "$SHP" symbolic-ref --short HEAD)
+git -C "$SHP" checkout -q -b fix/bug-98
+printf 'github_titles: off\n' >> "$SHP/.loopable.yaml"
+git -C "$SHP" commit -qam "titles off"
+git -C "$SHP" push -q -u origin fix/bug-98
+ship_state
+t_item() { # t_item <ref or "">
+  jq -nc --arg i "$SHIP_ITEM" --arg r "$1" --arg t "$MARK_TITLE" --arg c1 "$C1" --arg c2 "$C2" '
+    {item: {id: $i, kind: "bug", ref: (if $r == "" then null else $r end), title: $t, ask: ($t + " please"), status: "in_progress"},
+     brief: {brief_rev: 4, ask: $t, criteria: [
+       {id: $c1, text: ($t + " refuses a dirty tree"), verify: "manual", status: "open"},
+       {id: $c2, text: ($t + " names its item"), verify: "browser", status: "open"}]}}' > "$STUB_ITEM"
+}
+t_report() { # t_report <verdict> <second status>
+  jq -n --arg v "$1" --arg b "$2" --arg t "$MARK_TITLE" '
+    {verdict: $v, reason: ($t + " is broken"), environment: "none", criteria: [
+      {text: ($t + " refuses a dirty tree"), verify: "manual", status: "met", evidence: $t, implemented_at: $t},
+      {text: ($t + " names its item"), verify: "browser", status: $b, evidence: $t, implemented_at: $t, check: $t}]}' \
+    > "$SDIR2/verify.json"
+  printf '# Verification: %s\n' "$MARK_TITLE" > "$SDIR2/verify.md"
+  printf '# Review: %s\n\nVerdict: ship — %s reads well\n' "$MARK_TITLE" "$MARK_TITLE" > "$SDIR2/review.md"
+}
+pr_title() { sed -n 's/^pr create --draft --title \(.*\) --body-file .*/\1/p' "$STUB_GH_CALLS"; }
+
+t_item 98; t_report pass after_merge
+: > "$STUB_GH_CALLS"
+run_ship --close
+check "1305 ship.sh closes" 0 "$RC"
+check "1305 the pull request title is type, scope and ref" "fix(loopable): 98" "$(pr_title)"
+check "1305  its body names the item" 1 "$(grep -c '^Loopable: 98$' "$STUB_PR_SENT")"
+check "1305  and has no word of the title" 0 "$(marks < "$STUB_PR_SENT")"
+check "1305 the comment has no word of the title" 0 "$(marks < "$STUB_PR_COMMENT")"
+check "1305  it lists the criteria by number and status" "1 1" \
+  "$(grep -c '^- \[x\] criterion 1 — met$' "$STUB_PR_COMMENT") $(grep -c '^- \[ \] criterion 2 — after_merge$' "$STUB_PR_COMMENT")"
+check "1305  and the reviewer's verdict word" 1 "$(grep -c '^Verdict: ship$' "$STUB_PR_COMMENT")"
+check "1305  no gh call carries a word of the title" "1 0" \
+  "$(grep -c '^pr create ' "$STUB_GH_CALLS") $(marks < "$STUB_GH_CALLS")"
+t_item 98; t_report fail not_met
+run_ship --close
+check "1305 a fail: the banner has no reason" "1 0" \
+  "$(grep -c '^> \*\*Not verified\.\*\* The verifier says `fail`$' "$STUB_PR_COMMENT") $(marks < "$STUB_PR_COMMENT")"
+t_item ""; t_report pass met
+: > "$STUB_GH_CALLS"
+run_ship --close
+check "1305 with no ref, the title is the head of the item's id" "fix(loopable): 66666666" "$(pr_title)"
+
+t_item 98; t_report pass 'Zanzibar'
+run_ship --close
+check "1305 a status that is not one of the four is written as skipped" "1 0" \
+  "$(grep -c '^- \[ \] criterion 2 — skipped$' "$STUB_PR_COMMENT") $(marks < "$STUB_PR_COMMENT")"
+# The pull requests a model opens: the instructions that word them.
+told() { tr '\n' ' ' < "$HERE/../$1" | tr -s ' ' | grep -cF -- "$2"; }
+check "1305 the builder is told the title is type, scope and ref, and the body quotes no title or ask" "1 1" \
+  "$(told agents/builder.md '`github_titles: off`, the title is `<type>(<scope>): <ref>` and nothing more') $(told agents/builder.md 'quoting neither the title, the ask nor a criterion')"
+check "1305 the driver's stand-in is told the same" 1 \
+  "$(told agents/driver.md 'With `github_titles: off` in `.loopable.yaml`, the title of one you open is `<type>(<scope>): <ref>`, its body has no ask')"
+check "1305 and ship by hand" 1 \
+  "$(told commands/ship.md 'the title is `<type>(<scope>): <ref>`, the body has no ask')"
+check "1305 a start by hand takes the kind for <slug>" 1 \
+  "$(told commands/start.md 'the `<slug>` of that line is the item'"'"'s kind, never its title')"
+
+git -C "$SHP" checkout -q "$T_PREV"
+cp "$STUB/items.1305" "$STUB_ITEMS"; cp "$STUB/pack.1305" "$STUB_PACK"; cp "$STUB/item.1305" "$STUB_ITEM"
+cp "$STUB/srt-yaml.1305" "$SRT/.loopable.yaml"
+
 # --- the watch (418) -------------------------------------------------------
 # plugin/bin/watch.sh against a stub Loopable (curl) and a stub gh, both in
 # their own directory ahead on PATH. The API keeps files: an inbox of

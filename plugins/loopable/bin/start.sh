@@ -72,7 +72,8 @@ belongs to, so there is no backlog to start from. Add one:
   project: <project id, from whoami>
   paths:
     - <a directory whose PRs must name a work item>
-  start: <how a branch is started here>"
+  start: <how a branch is started here>
+  github_titles: off   # optional: no item title in a branch or pull request"
 
 PROJECT=$(loopable_project) || {
   PRC=$?
@@ -199,6 +200,9 @@ slug_of() {
 }
 SLUG=$(slug_of "$TITLE")
 [ -n "$SLUG" ] || SLUG=item
+# TITLES OFF GITHUB (1305): the kind stands where the title's words would, so a
+# branch still ends `-<ref>`, which is how the hooks find the item from it.
+if loopable_titles_off; then SLUG=$KIND; fi
 # THE REF IS WHAT THE BACKLOG CALLS THE ROW, and a branch ending in one is the
 # only EXACT answer `loopable_item` has to "which item is this branch" — every
 # other step it takes is inference. So: the pack's own ref if it carries one,

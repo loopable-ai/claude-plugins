@@ -193,6 +193,12 @@ verifier works. Once per branch: when `gh pr view --json url` already finds
 one, there is nothing to open — a fix round pushes to the pull request that is
 there.
 
+**Titles off GitHub.** When `<wt>/.loopable.yaml` (or the main checkout's) says
+`github_titles: off`, the title is `<type>(<scope>): <ref>` and nothing more: no
+word of the item's title or ask. The body keeps the same rule: your summary is in
+your own words about the code, quoting neither the title, the ask nor a
+criterion, then `Loopable: <ref>`.
+
 ```bash
 cd <wt> && gh pr create --draft --title '<type>(<scope>): <what it does>' --body-file - <<'EOF'
 <your own summary: what changed and why, in a few lines>

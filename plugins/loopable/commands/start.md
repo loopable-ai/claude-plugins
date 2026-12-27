@@ -26,7 +26,9 @@ If it exits non-zero, read what it said; it is one of two things.
   did not, in its order, and nothing it would have refused: `pull_item` first,
   and an item somebody else holds is still refused; then the worktree by the
   repository's `start:` line, `report_progress` `in_progress`, `open_session`,
-  and the ids into `.git/loopable/`. Never redo a step it finished. Then file
+  and the ids into `.git/loopable/`. With `github_titles: off` in
+  `.loopable.yaml`, the `<slug>` of that line is the item's kind, never its
+  title. Never redo a step it finished. Then file
   the bug with `add_item` first, so its ref is real, and say what you did as a
   `post_activity` on the session, naming that ref — the driver posts it as
   `stood_in`.

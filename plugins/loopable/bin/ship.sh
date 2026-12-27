@@ -538,6 +538,15 @@ case "$KIND" in bug) TYPE=fix ;; *) TYPE=feat ;; esac
 # (`apps/loopable` → `loopable`). Two tracked paths, or none, and the title
 # carries no scope rather than a guessed one.
 SCOPE=$(loopable_paths | awk 'NR==1{p=$0} END{if (NR==1) {sub(/.*\//, "", p); print p}}')
+# TITLES OFF GITHUB (1305): the ref stands where the title would, and nothing
+# below that is written to GitHub takes text from the item or from a report,
+# since a criterion, a reason or a piece of evidence can repeat the title.
+TITLES_OFF=""
+if loopable_titles_off; then
+  TITLES_OFF=1
+  TITLE_TEXT=${REF:-$(printf '%s' "$ITEM" | cut -c1-8)}
+  ASK=""
+fi
 if [ -n "$SCOPE" ]; then PR_TITLE="$TYPE($SCOPE): $TITLE_TEXT"; else PR_TITLE="$TYPE: $TITLE_TEXT"; fi
 
 # THE VERIFICATION AND THE REVIEW, as a person reads them, in ONE copy: they
@@ -557,12 +566,32 @@ else
   GUARD_SAYS='The merge guard lets this through with a warning and a `guard_allowed` record on the item'"'"'s session: merging a head nobody verified is the call of whoever merges it.'
 fi
 not_verified() {
+  local why=" — $REASON"
+  [ -n "$TITLES_OFF" ] && why=""
   if [ "$VERDICT" != pass ]; then
-    printf '> **Not verified.** The verifier says `%s` — %s\n>\n> %s\n\n' \
-      "$VERDICT" "$REASON" "$GUARD_SAYS"
+    printf '> **Not verified.** The verifier says `%s`%s\n>\n> %s\n\n' \
+      "$VERDICT" "$why" "$GUARD_SAYS"
   fi
 }
+# The same comment with titles off (1305): numbers, fixed words and the session,
+# and no free text. The words themselves are in the session's attachments.
+findings_without_text() {
+  local word
+  printf '## Acceptance criteria\n\n'
+  printf '%s' "$MAPPED" | jq -r '.rows | to_entries[] |
+    (.value.match.status // "skipped") as $s |
+    (if ["met", "not_met", "skipped", "after_merge"] | index($s) then $s else "skipped" end) as $s |
+    "- [" + (if $s == "met" then "x" else " " end) + "] criterion " + (.key + 1 | tostring) +
+    " — " + $s'
+  printf '\n## Verification\n\nVerdict `%s`\n' "$VERDICT"
+  printf '\nThis repository keeps titles off GitHub, so the criteria, the reasons and the evidence are not repeated here. The reports are attached to Loopable session `%s`.\n' "$SESSION"
+  printf '\n## Reviewer\n\n'
+  word=$(grep -iE '^[[:space:]]*(verdict:[[:space:]]*)?(ship|hold)[[:space:]]+—' "$REVIEW_MD" | tail -1 |
+    sed -E 's|^[[:space:]]*([Vv][Ee][Rr][Dd][Ii][Cc][Tt]:[[:space:]]*)?||' | awk '{print tolower($1)}')
+  if [ -n "$word" ]; then printf 'Verdict: %s\n' "$word"; fi
+}
 findings() {
+  if [ -n "$TITLES_OFF" ]; then findings_without_text; return; fi
   printf '## Acceptance criteria\n\n'
   printf '%s' "$MAPPED" | jq -r '.rows[] |
     "- [" + (if (.match.status // "skipped") == "met" then "x" else " " end) + "] " +

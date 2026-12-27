@@ -131,6 +131,13 @@ story; if you cannot say what the client would call it, it is not an epic.
 
 ## One worktree per item
 
+**Titles off GitHub.** A repository working imported items puts one line in its
+`.loopable.yaml`: `github_titles: off`. `/loopable:start` then names the branch
+and the worktree by the item's kind and ref (`fix/bug-41`), and the pull request
+title is `<type>(<scope>): <ref>`. A pull request you open by hand follows the
+same rule, and its title, body and comments quote neither the item's title, its
+ask nor a criterion.
+
 An edit on `main` to a tracked path is refused by the plugin. Start a branch in
 its own worktree — `/loopable:start <item>` does it, and the refusal prints that
 along with the repository's own `start:` line — and work there. One
