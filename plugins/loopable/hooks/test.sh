@@ -4025,8 +4025,13 @@ q="${url#*\?}"; [ "$q" = "$url" ] && q=""
 param() { local v; v=$(printf '%s' "$q" | tr '&' '\n' | sed -n "s/^$1=//p" | head -1); v=${v//+/ }; printf '%b' "${v//%/\\x}"; }
 case "$url" in
   */messages\?*)
-    jq -s --argjson a "$(param after)" --arg role "$(param to_role)" '
-      map(select(.seq > $a and ($role == "" or .to_role == $role))) as $m | {messages: $m, cursor: (($m | map(.seq) | max) // $a)}' "$W/messages.jsonl" ;;
+    # A page holds at most the limit asked, and $W/cut how many an answer carries
+    # before it is cut for its size (617). $W/nomore is today's API: no `more`.
+    jq -s --argjson a "$(param after)" --arg role "$(param to_role)" --argjson limit "$(param limit)" \
+      --argjson cut "$(cat "$W/cut" 2>/dev/null || echo 1000000)" --argjson nomore "$([ -e "$W/nomore" ] && echo true || echo false)" '
+      map(select(.seq > $a and ($role == "" or .to_role == $role))) as $all | $all[:([$limit, $cut] | min)] as $m
+      | {messages: $m, cursor: (($m | map(.seq) | max) // $a)}
+      | if $nomore then . else .more = (($all | length) > ($m | length)) end' "$W/messages.jsonl" ;;
   */changes)
     echo '{"changes":[],"cursor":"5","more":false,"limit":100}' ;;
   */changes\?*)
@@ -4051,7 +4056,7 @@ GH
 chmod +x "$W/curl" "$W/gh"
 export W
 
-w_reset() { rm -f "$W"/*.jsonl "$W"/pr-*.json "$W/down" "$W/refuse" "$W/unavailable" "$W/throttled" "$W/ghdown" "$W/slow" "$W/calls"; : > "$W/messages.jsonl"; : > "$W/changes.jsonl"; }
+w_reset() { rm -f "$W"/*.jsonl "$W"/pr-*.json "$W/down" "$W/refuse" "$W/unavailable" "$W/throttled" "$W/ghdown" "$W/slow" "$W/cut" "$W/nomore" "$W/calls"; : > "$W/messages.jsonl"; : > "$W/changes.jsonl"; }
 w_msg() { # w_msg <seq> <to_role> <from_session> <text>
   jq -nc --argjson s "$1" --arg to "$2" --arg fs "$3" --arg t "$4" \
     '{id: ("m" + ($s | tostring)), seq: $s, type: "build_report", from_role: "builder", to_role: $to,
@@ -4103,6 +4108,40 @@ check "its item" 1 "$(has 'item item-418')"
 check "its text" 1 "$(has 'the verifier found one thing')"
 check "a message from before the watch started is not replayed" 0 "$(has 'old news')"
 check "it read the inbox it was given, by session" 1 "$(grep -c 'messages?session=SESS&after=' "$W/calls" | sed 's/^[1-9][0-9]*$/1/')"
+wait
+
+# A PAGE CUT FOR ITS SIZE IS SHORT AND NOT THE END (617): the watch's "now" is
+# past everything, so nothing from before it started wakes it.
+w_reset
+for s in 1 2 3 4 5; do w_msg "$s" driver s0 "old news $s"; done
+printf 2 > "$W/cut"
+later 3 w_msg 6 driver s1 "the news after the history"
+wrun 20 - --inbox-role driver
+check "617 watch: an inbox whose answers are cut wakes on the new message, exit 0" 0 "$WRC"
+check "617 watch: and prints it" 1 "$(has 'the news after the history')"
+check "617 watch: and replays none of the history past the first cut page" 0 "$(has 'old news')"
+wait
+
+# One read at the start where the page is not full and says no more is left: a
+# second read would take a message that arrived between them as old.
+for api in new today; do
+  w_reset
+  [ "$api" = today ] && : > "$W/nomore"
+  w_msg 1 driver s0 "old news"
+  later 3 w_msg 2 driver s1 "the news after the history"
+  wrun 20 - --inbox-role driver
+  check "617 watch: a short page is one read at the start, against the $api API" 1 "$(grep -c 'limit=500' "$W/calls")"
+  wait
+done
+# Today's API says nothing of more, so a full page there is followed by another.
+w_reset
+: > "$W/nomore"
+jq -nc 'range(1; 502) | {id: "m\(.)", seq: ., type: "build_report", from_role: "builder", to_role: "driver",
+  from_session_id: "s0", item_id: "item-418", lane: null, text: "old news \(.)"}' > "$W/messages.jsonl"
+later 3 w_msg 502 driver s1 "the news after the history"
+wrun 20 - --inbox-role driver
+check "617 watch: a full page against today's API is not the end" 0 "$(has 'old news')"
+check "617 watch: and the new message after it wakes it" 1 "$(has 'the news after the history')"
 wait
 
 # THE WATCH'S OWN READ BUDGET (558): 10 s, set before lib.sh's 4. An answer that

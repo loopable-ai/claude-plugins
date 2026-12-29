@@ -133,6 +133,9 @@ MSGS = {
 }
 import os
 FAIL_ROLE = os.environ.get("FAIL_ROLE")
+# CUT: how many messages an answer carries before the API cuts it for its size, saying `more` (617).
+# Without it the stub is today's API, which says nothing of more.
+CUT = int(os.environ.get("CUT", "0"))
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
@@ -145,7 +148,10 @@ class H(BaseHTTPRequestHandler):
                 self.send_response(500); self.end_headers(); self.wfile.write(b"internal error"); return
             rows = sorted((x for x in MSGS.get(q["to_role"][0], []) if x["seq"] > int(q.get("after", ["0"])[0])),
                           key=lambda x: x["seq"])
+            more = bool(CUT) and len(rows) > CUT
+            if CUT: rows = rows[:CUT]
             body = {"messages": rows, "cursor": rows[-1]["seq"] if rows else 0}
+            if CUT: body["more"] = more
         else: self.send_response(404); self.end_headers(); return
         data = json.dumps(body).encode()
         self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(data)
@@ -234,6 +240,14 @@ for _ in $(seq 50); do [ -s "$T/port3" ] && break; sleep 0.1; done
 LOOPABLE_API_URL="http://127.0.0.1:$(cat "$T/port3")" python3 -I "$RS" --repo "$REPO" --projects "$P" "${WIN[@]}" --out "$T/drv.jsonl" 2> "$T/drv.err"
 grep -q "rounds are counted from the reports in the driver's inbox" "$T/drv.err" && ok "a failed driver inbox warns that rounds are counted from its reports" || bad "driver inbox warning"
 has "$T/drv.jsonl" "g['type']=='escalation'" && ok "a failed driver inbox keeps the other inboxes" || bad "driver inbox partial keeps"
+# A page cut for its size is short and not the end: the same signals as from whole pages (617).
+kill "$SRV" 2>/dev/null; SRV=""
+CUT=3 python3 -I "$T/stub.py" > "$T/port4" &
+SRV=$!
+for _ in $(seq 50); do [ -s "$T/port4" ] && break; sleep 0.1; done
+LOOPABLE_API_URL="http://127.0.0.1:$(cat "$T/port4")" python3 -I "$RS" --repo "$REPO" --projects "$P" "${WIN[@]}" --out "$T/cut.jsonl" 2> "$T/cut.err"
+cmp -s "$OUT" "$T/cut.jsonl" && ok "pages cut for their size are read to the end: the same signals" || bad "cut pages lose signals"
+[ "$(grep '^loopable:' "$T/cut.err")" = "$(grep '^loopable:' "$T/err")" ] && ok "pages cut for their size: the same count of messages" || bad "cut pages lose messages"
 # no token is the same
 LOOPABLE_TOKEN_FILE="$T/none" LOOPABLE_API_URL="http://127.0.0.1:$PORT" python3 -I "$RS" --repo "$REPO" --projects "$P" "${WIN[@]}" --out "$T/notok.jsonl" 2> "$T/notok.err"
 grep -q "no token" "$T/notok.err" && ok "no token: says so" || bad "no token message"

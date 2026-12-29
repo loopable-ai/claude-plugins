@@ -200,14 +200,16 @@ inbox_url() { # inbox_url <after> <limit>
   printf '/agent/projects/%s/messages?%s&after=%s&limit=%s' "$PROJECT" "$sel" "$1" "$2"
 }
 
-# The cursor of "now": page through the inbox until a short page, because the
-# route has no "latest" and reads oldest first.
+# The cursor of "now": page through the inbox to its end, because the route has
+# no "latest" and reads oldest first. The end is a page under the limit that does
+# not say `more`: the API cuts one that would not fit its answer and says so
+# (617). One read where it can: a message arriving between two is taken as old.
 inbox_baseline() {
   local after=0 r n
   while :; do
     r=$(lget "$(inbox_url "$after" 500)") && jq -e '.messages' >/dev/null 2>&1 <<<"$r" || return 1
     n=$(jq '.messages | length' <<<"$r"); after=$(jq -r '.cursor // 0' <<<"$r")
-    [ "$n" -lt 500 ] && break
+    [ "$n" -lt 500 ] && ! jq -e '.more == true' >/dev/null <<<"$r" && break
   done
   MCURSOR=$after
 }

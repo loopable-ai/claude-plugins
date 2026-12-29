@@ -195,7 +195,8 @@ def loopable_signals(project, since, until):
                         out.append(dict(base, type="verdict", source="message", verdict=fields["verdict"],
                                         head=m.get("head_sha"), quote=text))
             nxt = r.get("cursor")
-            if len(rows) < limit or not isinstance(nxt, int) or nxt <= after:
+            # a page the API cut for its size is short, says `more`, and is not the end (617)
+            if (len(rows) < limit and r.get("more") is not True) or not isinstance(nxt, int) or nxt <= after:
                 break
             after = nxt
     if not reads:
